@@ -3,8 +3,10 @@ import {silk} from './silk.js'
 import {radar,mapView} from './navigation.js'
 import {tours,start,stops,localName,groundHeight} from './layout.js'
 import * as T from './vendor/three.module.min.js'
-import {scene,cycleLight,camera,renderer,pi,followSun,atmosphere,clear} from './scene.js'
+import {scene,cycleLight,camera,renderer,pi,followSun,atmosphere,clear,setLight,lightIndex,setBrightness,shadowQuality,viewDistance,viewScale} from './scene.js'
+import {setTreeDetail,setGrass} from './landscape.js'
 import {student} from './avatar.js'
+import {settings,schema,update as change,onSettings,needsReload,reset as resetSettings} from './settings.js'
 const $=id=>document.getElementById(id)
 const icons={
  sun:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
@@ -27,7 +29,9 @@ const icons={
  home:'<path d="M3 11l9-8 9 8v10h-7v-7h-4v7H3Z"/>',
  map:'<path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/>',
  bike:'<circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="m5 16 4-7h7l-5 7H5m6 0L8 6H6m13 10L15 4h3"/>',
- flag:'<path d="M5 22V4q3-2 7 0t8 0v10q-4 2-8 0t-7 0"/>'
+ scooter:'<circle cx="5.5" cy="17.5" r="2.8"/><circle cx="18.5" cy="17.5" r="2.8"/><path d="M8.3 17.5h6.4l1.6-9.5M14 4h3.5M16.6 6.2 18.5 17.5M4 13h6.5l1.5 4.5M13 5l-1 3"/><path d="M15.5 13.5 20 9" stroke-width="1.6"/>',
+ flag:'<path d="M5 22V4q3-2 7 0t8 0v10q-4 2-8 0t-7 0"/>',
+ gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.6"/>'
 }
 const svg=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">'+icons[name]+'</svg>'
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=svg(el.dataset.icon))
@@ -45,14 +49,40 @@ halo.rotation.x=core.rotation.x=-pi/2
 marker.add(halo,core);marker.visible=false;scene.add(marker)
 pos.set(start[0],.04,start[1])
 player.root.rotation.y=.22
-const people=[[-15,134.4,1],[14,133.7,-1],[28,145,1],[-24,146,-1],[-17,52,1],[14,53,-1],[-608,106,1],[-500,173,-1]].map(([x,z,s],i)=>{
- const npc=student(true,['#412922',['#ffb198','#f9ebdb','#689bea','#ffdc62'][i%4],['#485472','#b48758','#943c24'][i%3]])
- npc.root.scale.setScalar(.96+(i%4)*.023);npc.root.position.set(x,.04,z)
- return {npc,x,z,s}
-})
+// Walkers pace back and forth along a straight route. The first eight are
+// placed by hand; the rest are found near landmarks and teaching buildings,
+// on routes whose whole length is open walking ground.
+const routes=[[-15,134.4,1,0],[14,133.7,-1,0],[28,145,1,0],[-24,146,-1,0],[-17,52,1,0],[14,53,-1,0],[-608,106,1,0],[-500,173,0,1]]
+ .map(([x,z,dx,dz])=>({x,z,dx,dz}))
+{
+ let seed=4242
+ const rnd=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+ const sites=[...stops,...tours.flat()].map(([,x,z])=>[x,z])
+ for(let k=0;routes.length<32&&k<2400;k++){
+   const [sx,sz]=sites[k%sites.length]
+   const a=rnd()*pi*2,r=4+rnd()*18,x=sx+Math.cos(a)*r,z=sz+Math.sin(a)*r
+   const heading=rnd()*pi,dx=Math.cos(heading),dz=Math.sin(heading)
+   let open=true
+   for(let t=-5.6;t<=5.6&&open;t+=.4)open=clear(x+dx*t,z+dz*t,'walk',.55)&&!roofAt(x+dx*t,z+dz*t,.3)
+   if(open&&routes.every(o=>Math.hypot(o.x-x,o.z-z)>12))routes.push({x,z,dx,dz})
+ }
+}
+const people=[]
+function walker(i){
+ const npc=student(true,['#412922',['#ffb198','#f9ebdb','#689bea','#ffdc62','#57967b','#df4535'][i%6],['#485472','#b48758','#943c24','#2a2a33'][i%4]])
+ npc.root.scale.setScalar(.96+(i%4)*.023)
+ return {npc,...routes[i]}
+}
+// Build walkers on demand and hide the ones over the chosen count.
+function crowd(count){
+ count=Math.min(count,routes.length)
+ while(people.length<count)people.push(walker(people.length))
+ people.forEach((p,i)=>p.active=i<count)
+}
 function resize(){
  camera.aspect=innerWidth/innerHeight
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.7,Math.sqrt(3200000/(innerWidth*innerHeight))))
+ const r=settings.resolution
+ renderer.setPixelRatio(r==='auto'?Math.min(devicePixelRatio,1.7,Math.sqrt(3200000/(innerWidth*innerHeight))):devicePixelRatio*r)
  renderer.setSize(innerWidth,innerHeight,false)
 }
 resize();addEventListener('resize',resize)
@@ -67,7 +97,7 @@ const origins=[
  [8,-155.51,124,.031,-.146,61],
  ...tours.flat().filter(([title,,,,,,source])=>source==='实景参考'&&!/第四|立人/.test(title))
 ]
-let firstPerson=true,origin=0,zoom=0
+let firstPerson=settings.firstPerson,origin=0,zoom=0
 function selectOrigin(step){
  origin=(origin+step+origins.length)%origins.length
  const [index,x,z,angle]=origins[origin]
@@ -92,7 +122,7 @@ function view(){
  camera.userData.leafClearance=0
  const speed=air.mode?Math.min(1,air.v.length()/90):0
  const high=aerial?1:air.mode?Math.min(1,Math.max(0,pos.y/85)):0
- scene.fog.near=88+172*high;scene.fog.far=425+180*high
+ scene.fog.near=(88+172*high)*viewScale();scene.fog.far=(425+180*high)*viewScale()
  if(!dressing&&!aerial&&(!playing||firstPerson&&!riding)){
   const [,,,angle,tilt,fov]=origins[origin]
   marker.visible=player.root.visible=false
@@ -102,6 +132,7 @@ function view(){
   camera.rotation.set(playing?-pitch:-tilt,playing?yaw:angle,0,'YXZ')
   if(air.mode){camera.fov+=speed*11;camera.near=air.anchor?.09:.09+high*.94}
   if(air.mode)camera.userData.leafClearance=1.8
+  if(playing)camera.fov+=settings.fov-60
   camera.clearViewOffset()
   followSun(pos.x,pos.z)
   return
@@ -136,6 +167,7 @@ function view(){
      camera.userData.leafClearance=dist+.45
    }
    player.root.visible=dist>1.43
+   camera.fov+=settings.fov-60
  }else player.root.visible=true
  marker.visible=aerial
  if(aerial){
@@ -156,34 +188,36 @@ let last=0,lastRadar=-1
 let homeFrame=''
 function frame(ms){
  const t=ms*.001
+ // Frame cap: skip refreshes that come sooner than the chosen rate allows.
+ if(settings.fps&&t-last<.96/settings.fps){requestAnimationFrame(frame);return}
  const dt=Math.min(.075,t-last);last=t
  const preview=!playing&&!dressing?[origin,innerWidth,innerHeight].join(','):''
  if(preview&&homeFrame===preview){requestAnimationFrame(frame);return}
  homeFrame=preview
  update(dt,t)
- people.forEach(({npc,x,z,s},i)=>{
-   const delta=Math.sin(t*.14+i*.15)*5
-   if(i!==7){
-     npc.root.position.x=x+delta*s
-     npc.root.rotation.y=-pi/2*s*Math.sign(Math.cos(t*.14+i*.15))
-   }else{
-     npc.root.position.z=z-delta*s
-     npc.root.rotation.y=s*Math.cos(t*.14+i*.15)>0?0:pi
-   }
+ people.forEach(({npc,x,z,dx,dz,active},i)=>{
+   // Skip walkers that are off or too far away to see.
+   const near=active&&Math.hypot(camera.position.x-x,camera.position.z-z)<150*viewScale()
+   npc.root.visible=near
+   if(!near)return
+   const phase=t*.14+i*.15,delta=Math.sin(phase)*5,heading=Math.sign(Math.cos(phase))||1
+   npc.root.position.set(x+dx*delta,0,z+dz*delta)
+   npc.root.rotation.y=Math.atan2(-dx*heading,-dz*heading)
    npc.root.position.y=.04+groundHeight(npc.root.position.x,npc.root.position.z)
-   npc.animate(t,Math.abs(Math.cos(t*.14+i*.15))*.84*dt)
+   npc.animate(t,Math.abs(Math.cos(phase))*.84*dt)
  })
  if(playing&&t-lastRadar>.08){
   radar(pos,yaw,found)
   lastRadar=t
  }
- view();drawSilk(air.anchor,player,camera);atmosphere(t)
+ view();drawSilk(air.anchors,player,camera);atmosphere(t)
  renderer.render(scene,camera)
  $('loading').style.opacity=0
  requestAnimationFrame(frame)
 }
 const panel=$('panel'),held=new Set()
-let dragging=null,stickX=0,stickY=0,walking=0,height=0,velocity=0,toastTimer
+let dragging=null,stickX=0,stickY=0,walking=0,height=0,velocity=0,toastTimer,mouseButtons=0
+const grips={left:new Set(),right:new Set()}
 function load(key,fallback){
  try{return JSON.parse(localStorage.getItem('fudan.'+key))??fallback}catch{return fallback}
 }
@@ -192,7 +226,8 @@ function save(key,value){
 }
 let audio=null,sound=false
 function tone(freq,when=0,length=.4,volume=.07){
- if(!sound)return
+ if(!sound||!audio||!settings.volume)return
+ volume*=settings.volume/.7
  let a=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+when
  a.frequency.value=freq
  g.gain.setValueAtTime(.001,t)
@@ -201,13 +236,18 @@ function tone(freq,when=0,length=.4,volume=.07){
  a.connect(g).connect(audio.destination)
  a.start(t);a.stop(t+length)
 }
-$('sound').onclick=()=>{
- if(!audio)audio=new AudioContext()
- audio.resume()
- sound=!sound
+function applySound(on){
+ sound=on
+ // Browsers start audio only after a user gesture; the first one resumes it.
+ if(on&&!audio)audio=new AudioContext()
+ audio?.resume()
  $('sound').title=sound?'关闭声音':'开启声音'
  $('sound').setAttribute('aria-label',$('sound').title)
  $('sound').innerHTML=svg(sound?'sound':'mute')
+}
+addEventListener('pointerdown',()=>{if(sound&&audio?.state!=='running')audio?.resume()},{capture:true})
+$('sound').onclick=()=>{
+ change({sound:!sound})
  tone(660);tone(990,.13)
 }
 setInterval(()=>{
@@ -218,6 +258,7 @@ setInterval(()=>{
 },5400)
 $('light').onclick=()=>{
  const title=cycleLight()
+ change({light:lightIndex()})
  $('light').title=title+' · 切换光照 (L)'
  homeFrame=''
  notice(title)
@@ -231,7 +272,9 @@ function notice(text){
 }
 function release(){
  held.clear();dragging=null;stickX=stickY=0
- if(air.holding)air.web(false)
+ grips.left.clear();grips.right.clear();mouseButtons=0
+ air.release()
+ if(document.pointerLockElement)document.exitPointerLock()
  for(const el of document.querySelectorAll('#gear .pressed'))el.classList.remove('pressed')
  $('stick').firstElementChild.style.transform=''
 }
@@ -247,6 +290,9 @@ function close(){
 }
 panel.oncancel=e=>{e.preventDefault();close()}
 panel.onclick=e=>{
+ // Only clicks on the backdrop land on the dialog itself. Keyboard-activated
+ // buttons report (0,0), so the rectangle test alone would close the panel.
+ if(e.target!==panel)return
  const b=panel.getBoundingClientRect()
  if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()
 }
@@ -280,19 +326,23 @@ $('custom').onclick=()=>{
  dressing=true;draft=[...outfit];swatches();player.root.rotation.y=pi-.39;popup('closet')
 }
 $('save').onclick=()=>{outfit=draft;save('outfit',outfit);close();firstPerson=false;$('perspective').classList.add('active')}
+// riding is false, 'bike' or 'ebike'.
 function mount(state){
- riding=state
- $('bike').classList.toggle('active',state)
- $('bike').title=state?'下车':'骑车'
- $('bike').setAttribute('aria-label',$('bike').title)
- $('jump').hidden=state
+ riding=state||false
+ for(const [id,kind,on,off] of [['bike','bike','下车','骑单车 (B)'],['ebike','ebike','下车','骑电动车 (N)']]){
+   $(id).classList.toggle('active',riding===kind)
+   $(id).title=riding===kind?on:off
+   $(id).setAttribute('aria-label',$(id).title)
+ }
+ $('jump').hidden=!!riding
 }
-function toggleBike(){
+function toggleBike(kind='bike'){
  if(air.mode||height>0)return
- mount(!riding)
+ mount(riding===kind?false:kind)
  pitch=riding?.09:firstPerson?-.06:.09
- tone(980);tone(1360,.08)
- notice(riding?'已骑上单车 · 按 B 或点单车图标下车':'已切换为步行')
+ if(riding==='ebike'){tone(520);tone(780,.07);tone(1170,.14)}
+ else tone(980),tone(1360,.08)
+ notice(riding==='ebike'?'已骑上电动车 · Shift 加速 · 按 N 下车':riding?'已骑上单车 · 按 B 或点单车图标下车':'已切换为步行')
 }
 function jump(){
  if(!air.mode&&height===0&&!riding){velocity=3.28;tone(410,0,.18)}
@@ -315,7 +365,8 @@ function play(on){
 }
 $('start').onclick=()=>play(true)
 $('back').onclick=()=>play(false)
-$('bike').onclick=toggleBike
+$('bike').onclick=()=>toggleBike('bike')
+$('ebike').onclick=()=>toggleBike('ebike')
 $('jump').onclick=jump
 const found=new Set(load('visited',[]))
 const medals=stops.map(([,x,z])=>{
@@ -376,7 +427,7 @@ function setAerial(on){
  $('fly').classList.toggle('active',on)
  $('fly').title=on?'回到地面 (V)':'俯瞰校园 (V)'
  $('fly').setAttribute('aria-label',$('fly').title)
- scene.fog.near=on?260:88;scene.fog.far=on?605:425
+ scene.fog.near=(on?260:88)*viewScale();scene.fog.far=(on?605:425)*viewScale()
 }
 function toggleAerial(){
  setAerial(!aerial)
@@ -411,8 +462,8 @@ function airStatus(mode){
  $('airInfo').hidden=$('airKeys').hidden=!mode
  $('groundKeys').hidden=!!mode
  $('airInfo').firstElementChild.textContent=airLabels[mode]||''
- $('airKeys').innerHTML=flying?'<kbd>空格</kbd> 上升 <kbd>C</kbd> 下降 <kbd>Shift</kbd> 加速 <kbd>G</kbd> 降落':
-   '<kbd>按住 E</kbd> 连荡 <kbd>松开</kbd> 抛出 <kbd>G</kbd> 飞行'
+ $('airKeys').innerHTML=flying?'<kbd>W</kbd> 朝视线方向飞 <kbd>空格</kbd>/<kbd>C</kbd> 升降 <kbd>Shift</kbd> 加速 <kbd>G</kbd> 自动降落':
+   '<kbd>左键</kbd> 左手 <kbd>右键</kbd> 右手 <kbd>同时按</kbd> 双丝 <kbd>全松</kbd> 抛出'
  if(mode==='swing')tone(730,0,.13,.035)
  if(flying){
    if(!firstPerson)pitch=.32
@@ -428,9 +479,18 @@ function flight(){
  prepare()
  air.fly()
 }
-function spin(on){
+function spin(hand,on){
  if(on)prepare()
- air.web(on,yaw,pitch)
+ air.web(hand,on,yaw,pitch)
+}
+// Each hand holds its strand while any of its inputs is down: the left
+// mouse button or Q for the left hand; the right button, E or the touch
+// button for the right. Letting go of one input only drops its own strand.
+function grip(hand,source,on){
+ const set=grips[hand],was=set.size>0
+ if(on)set.add(source);else set.delete(source)
+ if(set.size&&!was)spin(hand,true)
+ else if(!set.size&&was&&air.isHolding(hand))spin(hand,false)
 }
 $('flight').onclick=flight
 function press(id,code){
@@ -441,12 +501,12 @@ function press(id,code){
    if(pointer!==null)return
    pointer=e.pointerId;el.setPointerCapture(pointer)
    el.classList.add('pressed');held.add(code)
-   if(id==='web')spin(true)
+   if(id==='web')grip('right',code,true)
  }
  el.onlostpointercapture=el.onpointercancel=el.onpointerup=e=>{
    if(pointer!==e.pointerId)return
    pointer=null;held.delete(code);el.classList.remove('pressed')
-   if(id==='web'&&air.holding)spin(false)
+   if(id==='web')grip('right',code,false)
  }
 }
 press('web','TouchWeb');press('boost','TouchFast')
@@ -462,33 +522,66 @@ addEventListener('keydown',e=>{
  if(e.repeat)return
  held.add(e.code)
  if(e.code==='KeyG')flight()
- if(e.code==='KeyE')spin(true)
+ if(e.code==='KeyE')grip('right','KeyE',true)
+ if(e.code==='KeyQ')grip('left','KeyQ',true)
  if(e.code==='KeyF')toggleFirst()
  if(e.code==='KeyV')toggleAerial()
- if(e.code==='KeyB')toggleBike()
+ if(e.code==='KeyB')toggleBike('bike')
+ if(e.code==='KeyN')toggleBike('ebike')
  if(e.code==='KeyM')showMap()
  if(e.code==='Space')jump()
- if(e.code==='Escape')aerial?setAerial(false):play(false)
+ if(e.code==='Escape'&&performance.now()-unlockedAt>250)aerial?setAerial(false):play(false)
 })
 addEventListener('keyup',e=>{
  held.delete(e.code)
- if(e.code==='KeyE'&&air.holding)spin(false)
+ if(e.code==='KeyE')grip('right','KeyE',false)
+ if(e.code==='KeyQ')grip('left','KeyQ',false)
 })
 addEventListener('blur',release)
 const world=$('world'),stick=$('stick')
 world.oncontextmenu=e=>{if(playing)e.preventDefault()}
-world.onpointerdown=e=>{
+// Mouse: the first click locks the pointer, then moving the mouse turns the
+// view and the buttons shoot strands. Esc unlocks. Where the browser refuses
+// a lock, dragging turns the view and the buttons still shoot strands.
+let lockable=!!world.requestPointerLock
+const locked=()=>document.pointerLockElement===world
+function look(dx,dy,k=1){
+ k*=settings.sensitivity
+ yaw-=dx*.005*k
+ if(!aerial)pitch=T.MathUtils.clamp(pitch+dy*.004*k*(settings.invertY?-1:1),-1.46,1.46)
+}
+// Mouse events, unlike pointer events, report every button of a chord.
+function syncMouse(buttons){
+ const changed=buttons^mouseButtons
+ mouseButtons=buttons
+ if(changed&1)grip('left','mouse',!!(buttons&1))
+ if(changed&2)grip('right','mouse',!!(buttons&2))
+}
+world.addEventListener('mousedown',e=>{
  if(!playing)return
- if(e.button===2)spin(true)
+ if(lockable&&!locked()){
+   const request=world.requestPointerLock()
+   request?.catch?.(()=>{lockable=false})
+   return
+ }
+ syncMouse(e.buttons&3)
+})
+addEventListener('mouseup',e=>{if(mouseButtons)syncMouse(e.buttons&3)})
+addEventListener('mousemove',e=>{if(locked()&&playing)look(e.movementX,e.movementY,.55)})
+// Esc only unlocks the mouse. It returns home on a second press.
+let unlockedAt=-1e9
+document.addEventListener('pointerlockchange',()=>{if(!locked()){syncMouse(0);unlockedAt=performance.now()}})
+document.addEventListener('pointerlockerror',()=>{lockable=false})
+world.onpointerdown=e=>{
+ if(!playing||e.pointerType==='mouse'&&lockable)return
  dragging={id:e.pointerId,x:e.clientX,y:e.clientY};world.setPointerCapture(e.pointerId)
 }
 world.onpointermove=e=>{
  if(dragging?.id!==e.pointerId)return
- yaw-=(e.clientX-dragging.x)*.005
- if(!aerial)pitch=T.MathUtils.clamp(pitch+(e.clientY-dragging.y)*.004,-1.46,1.46)
+ look(e.clientX-dragging.x,e.clientY-dragging.y)
  dragging.x=e.clientX;dragging.y=e.clientY
 }
-world.onlostpointercapture=()=>{dragging=null;if(air.holding&&!held.has('KeyE')&&!held.has('TouchWeb'))spin(false)}
+world.onlostpointercapture=()=>{dragging=null}
 world.onwheel=e=>{
  if(aerial)altitude=T.MathUtils.clamp(altitude+e.deltaY*.16,85,280)
  else if(playing&&firstPerson&&!riding)zoom=T.MathUtils.clamp(zoom+e.deltaY*.024,-25,12)
@@ -513,7 +606,8 @@ function update(dt,t){
   if(air.mode){
     const lift=down('Space','TouchUp')-down('KeyC','TouchDown')
     const boost=!!down('ShiftLeft','ShiftRight')||held.has('TouchFast')
-    air.step(dt,{x,z,yaw,pitch,lift,boost})
+    // The chase camera looks slightly down in level flight.
+    air.step(dt,{x,z,yaw,pitch,lift,boost,level:firstPerson?0:.3})
     player.root.rotation.y=yaw
     swingOffset+=((air.mode==='swing'||air.mode==='coast'?.29:0)-swingOffset)*(1-Math.exp(-dt*6))
     const labels=$('airInfo').children
@@ -526,8 +620,11 @@ function update(dt,t){
     const ux=(x*Math.cos(yaw)+z*Math.sin(yaw))/len,uz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len
     const x0=pos.x,z0=pos.z,y0=groundHeight(x0,z0)
     const slope=T.MathUtils.clamp((groundHeight(x0+ux*.65,z0+uz*.65)-y0)/.65,-.35,.42)
-    const speed=riding?4.6:down('ShiftLeft','ShiftRight')?3.95:1.53
-    const pace=T.MathUtils.clamp(1-slope*(riding?2.3:1.42),.42,1.12)
+    // Metres per second: e-bike 9.5 (13.5 with Shift, about 49 km/h),
+    // bicycle 4.6, running 3.95, walking 1.53. Motors barely slow uphill.
+    const fast=down('ShiftLeft','ShiftRight')
+    const speed=riding==='ebike'?(fast?13.5:9.5):riding?4.6:fast?3.95:1.53
+    const pace=T.MathUtils.clamp(1-slope*(riding==='ebike'?.9:riding?2.3:1.42),.42,1.12)
     const scale=dt*speed*pace*Math.min(1,len)/Math.hypot(1,slope)
     const dx=ux*scale,dz=uz*scale
     let dir=Math.atan2(-dx,-dz)-player.root.rotation.y
@@ -557,5 +654,100 @@ function update(dt,t){
  }
  player.animate(t,step,riding,height,grade,air)
  discover(t)
+}
+// Settings page. Controls are generated from the schema; every change is
+// saved and applied at once, except the two that need a reload.
+function renderPrefs(){
+ const box=$('prefList')
+ box.replaceChildren()
+ let group=''
+ for(const item of schema){
+   if(item.group!==group){
+     group=item.group
+     const h=document.createElement('h3');h.textContent=group;box.append(h)
+   }
+   const row=document.createElement('div');row.className='pref'
+   const label=document.createElement('label');label.textContent=item.label
+   if(item.reload){const tag=document.createElement('em');tag.textContent='重启生效';label.append(tag)}
+   row.append(label)
+   if(item.choices){
+     const seg=document.createElement('div')
+     seg.className='seg';seg.setAttribute('role','radiogroup');seg.setAttribute('aria-label',item.label)
+     for(const [value,text] of item.choices){
+       const b=document.createElement('button'),on=settings[item.key]===value
+       if(item.key==='npcs'&&value>routes.length)continue
+       b.textContent=text;b.classList.toggle('selected',on)
+       b.setAttribute('role','radio');b.setAttribute('aria-checked',on)
+       // "Custom" is reached by changing a single option, not chosen directly.
+       if(item.key==='preset'&&value==='custom')b.disabled=true
+       b.onclick=()=>change({[item.key]:value})
+       seg.append(b)
+     }
+     row.append(seg)
+   }else{
+     const [min,max,step]=item.range
+     const input=document.createElement('input'),out=document.createElement('output')
+     Object.assign(input,{type:'range',min,max,step,value:settings[item.key]})
+     input.setAttribute('aria-label',item.label)
+     const show=v=>item.percent?Math.round(v*100)+'%':v+(item.unit||'')
+     out.textContent=show(settings[item.key])
+     input.oninput=()=>{out.textContent=show(+input.value);change({[item.key]:+input.value})}
+     row.append(input,out)
+   }
+   box.append(row)
+ }
+ $('reloadBar').hidden=!needsReload()
+}
+function showPrefs(){renderPrefs();popup('prefs')}
+$('prefsButton').onclick=showPrefs
+$('prefsDone').onclick=close
+$('prefsReset').onclick=()=>resetSettings()
+$('reloadNow').onclick=()=>location.reload()
+addEventListener('keydown',e=>{
+ if(e.code!=='KeyO'||e.repeat)return
+ if(panel.open&&!$('prefs').hidden)close()
+ else if(!panel.open)showPrefs()
+})
+const sliders=new Set(schema.filter(item=>item.range).map(item=>item.key))
+onSettings((s,changed)=>{
+ const has=key=>!changed||key in changed
+ if(has('resolution'))resize()
+ if(has('brightness'))setBrightness(s.brightness)
+ if(changed&&'shadows' in changed)shadowQuality(s.shadows)
+ if(has('light')&&s.light!==lightIndex()){
+   $('light').title=setLight(s.light)+' · 切换光照 (L)'
+ }
+ if(has('distance'))viewDistance(s.distance)
+ if(has('trees'))setTreeDetail(s.trees)
+ if(has('grass'))setGrass(s.grass)
+ if(has('npcs'))crowd(s.npcs)
+ if(has('hints'))document.body.classList.toggle('nohints',!s.hints)
+ if(has('sound')&&s.sound!==sound)applySound(s.sound)
+ if(changed&&'firstPerson' in changed&&s.firstPerson!==firstPerson&&playing)toggleFirst()
+ homeFrame=''
+ // Rebuilding the list mid-drag would drop the slider being dragged.
+ if(changed&&panel.open&&!$('prefs').hidden){
+   if(Object.keys(changed).every(key=>sliders.has(key)))$('reloadBar').hidden=!needsReload()
+   else renderPrefs()
+ }
+})
+
+// "Questions welcome" line in the help and settings panels. The address and
+// homepage come from the contact meta tags in index.html.
+{
+ const meta=name=>document.querySelector('meta[name="contact-'+name+'"]')?.content.trim()
+ const email=meta('email'),home=meta('home')
+ if(email||home)for(const line of document.querySelectorAll('.contact')){
+   line.textContent='有问题或建议，欢迎联系：'
+   if(email){
+     const a=document.createElement('a');a.href='mailto:'+email;a.textContent=email
+     line.append(a)
+   }
+   if(home&&/^https?:\/\//.test(home)){
+     const a=document.createElement('a');a.href=home;a.target='_blank';a.rel='noopener'
+     a.textContent='个人主页';line.append(a)
+   }
+   line.hidden=false
+ }
 }
 requestAnimationFrame(frame)

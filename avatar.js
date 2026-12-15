@@ -86,16 +86,59 @@ export function student(npc=false,colors=['#252439','#fff7e7','#ff9c19']){
   part(bike,ink,0,1.33,-.49,.99,.062,.059)
   part(bike,ink,0,1.09,.1,.29,.118,.39,.052)
  }
+ // Step-through electric scooter in the same frame as the bicycle, so the
+ // rider's seat and grips line up: small wheels, floor deck, leg shield,
+ // seat over the battery box, headlight and a rear tail light.
+ const ebike=group(root),hubs=[]
+ ebike.scale.setScalar(.78)
+ ebike.visible=false
+ if(!npc){
+  const shell=0xf1f3ef,accent=0x2b86c9,rubber=0x2a2d33
+  const lamp=new T.MeshStandardMaterial({color:0xfff3c8,emissive:0xffe7a3,emissiveIntensity:.9})
+  const tail=new T.MeshStandardMaterial({color:0xe0352b,emissive:0xa31a12,emissiveIntensity:.6})
+  function tube(y,z,y2,z2,c=ink,t=.07){
+    const m=part(ebike,c,0,(y+y2)/2,(z+z2)/2,t,Math.hypot(y-y2,z-z2),t)
+    m.rotation.x=Math.atan2(z2-z,y2-y)
+    return m
+  }
+  for(const s of [-1,1]){
+    const wheel=group(ebike,0,.28,s*.72);wheel.scale.setScalar(.68);hubs.push(wheel)
+    part(wheel,ink,0,0,0,1,1,1,-2).rotation.y=pi/2
+    part(wheel,0xb9c0c6,0,0,0,.1,.56,.56,-1)
+    for(let i=0;i<5;i++)part(wheel,0x8d959c,0,0,0,.05,.6,.05).rotation.x=pi*i/5
+  }
+  part(ebike,rubber,0,.52,-.02,.38,.08,.86,.035)
+  part(ebike,shell,0,.78,.42,.44,.5,.66,.13)
+  part(ebike,accent,0,.62,.42,.46,.08,.6,.03)
+  part(ebike,rubber,0,1.07,.24,.36,.12,.62,.055)
+  const shield=part(ebike,shell,0,.86,-.46,.46,.72,.13,.06);shield.rotation.x=-.22
+  part(ebike,accent,0,.86,-.535,.3,.5,.02,.01).rotation.x=-.22
+  tube(.28,-.72,1.3,-.52,0x3c434b,.075)
+  part(ebike,shell,0,.5,-.72,.15,.07,.4,.03)
+  part(ebike,ink,0,1.33,-.5,.96,.06,.06)
+  for(const s of [-1,1]){
+    part(ebike,rubber,s*.42,1.33,-.5,.13,.085,.085,.03)
+    tube(1.33,-.52,1.58,-.56,ink,.03).position.x=s*.3
+    part(ebike,0x5f6a75,s*.3,1.6,-.56,.15,.1,.03,.02)
+  }
+  part(ebike,shell,0,1.24,-.6,.36,.24,.2,.07)
+  part(ebike,lamp,0,1.2,-.71,.2,.14,.06,-1)
+  part(ebike,tail,0,.93,.77,.26,.07,.04,.015)
+  part(ebike,0xd6dbe0,0,1.01,.68,.4,.05,.24,.02)
+ }
  let stride=0
- const wrist=group(arms[1],0,-.61,-.03)
+ // arms[0] is the left arm and arms[1] the right: the face looks down -z.
+ const wrists=arms.map(arm=>group(arm,0,-.61,-.03)),wrist=wrists[1]
  const direction=new T.Vector3(),down=new T.Vector3(0,-1,0)
  function animate(t,speed,riding=false,jump=0,grade=0,air=null){
   const airborne=!!air?.mode,fast=airborne?Math.min(1,air.v.length()/42):0
   shade.visible=!airborne
   stride+=speed
-  bike.visible=riding
-  bike.rotation.x=grade
+  bike.visible=riding==='bike'
+  ebike.visible=riding==='ebike'
+  bike.rotation.x=ebike.rotation.x=grade
   wheels.forEach(m=>m.rotation.x=-stride/(.39*.78))
+  hubs.forEach(m=>m.rotation.x=-stride/(.39*.68*.78))
   rig.position.y=riding?.306:jump
   body.rotation.x=airborne?(air.anchor?.25:-.12-.68*fast):riding?-.27:0
   rig.rotation.x=air?.anchor?Math.min(.48,fast*.7):0
@@ -108,14 +151,21 @@ export function student(npc=false,colors=['#252439','#fff7e7','#ff9c19']){
   for(let i=0;i<2;i++){
     let phase=i?1:-1
     arms[i].rotation.set(airborne?(air.anchor?-.56:.43+fast*1.87):riding?1.08:-wave*phase+(jump?.65:0),0,airborne?phase*(air.anchor?.49:.97-.63*fast):0)
-    legs[i].rotation.x=air?.anchor?.29+phase*.53:airborne?-.4-fast*.56+phase*.32:riding?.34+phase*.37*Math.sin(stride*2):wave*phase
-    legs[i].position.y=.91+(riding?.18+phase*Math.cos(stride*2)*.14:0)
+    // E-bike riders rest their feet on the deck instead of pedalling.
+    const scooter=riding==='ebike'
+    legs[i].rotation.x=air?.anchor?.29+phase*.53:airborne?-.4-fast*.56+phase*.32:scooter?.62:riding?.34+phase*.37*Math.sin(stride*2):wave*phase
+    legs[i].position.y=.91+(scooter?.1:riding?.18+phase*Math.cos(stride*2)*.14:0)
   }
+  // Each arm reaches along its own strand.
   if(air?.anchor){
-    direction.copy(air.anchor)
-    body.worldToLocal(direction).sub(arms[1].position).normalize()
-    arms[1].quaternion.setFromUnitVectors(down,direction)
+    const {left,right}=air.anchors
+    ;[left,right].forEach((anchor,i)=>{
+      if(!anchor)return
+      direction.copy(anchor)
+      body.worldToLocal(direction).sub(arms[i].position).normalize()
+      arms[i].quaternion.setFromUnitVectors(down,direction)
+    })
   }
  }
- return {root,wrist,animate,colors:[hair,shirt,pack]}
+ return {root,wrist,wrists,animate,colors:[hair,shirt,pack]}
 }

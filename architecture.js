@@ -7,8 +7,9 @@ import {drape,museum} from './relief.js'
 import {streetscape} from './streetscape.js'
 import {surveyed} from './survey.js'
 import {landmarks,detailedEdges} from './landmarks.js'
-import {terrainMaterial,finishMaterial} from './landscape.js'
+import {terrainMaterial,finishMaterial,facadeMaterial} from './landscape.js'
 import * as T from './vendor/three.module.min.js'
+import {settings} from './settings.js'
 import {features,roads,bounds,pond,streets,registerSteps} from './layout.js'
 
 // Shared vertex buffers for facades, roofs, pavements and ground surfaces.
@@ -37,9 +38,11 @@ class Surface{
   for(const [name,items,size] of [['position',this.vertices,3],['color',this.colours,3],['uv',this.uv,2]])
    geo.setAttribute(name,new T.Float32BufferAttribute(items,size))
   geo.computeVertexNormals()
-  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map,side:T.DoubleSide,vertexColors:true}))
+  const options={map,side:T.DoubleSide,vertexColors:true}
+  const mesh=new T.Mesh(geo,settings.materials==='fine'?new T.MeshStandardMaterial({...options,roughness:.88,metalness:0}):new T.MeshLambertMaterial(options))
   if(!shadow)terrainMaterial(mesh.material)
   else if(!map)finishMaterial(mesh.material)
+  else facadeMaterial(mesh.material)
   mesh.receiveShadow=true;mesh.castShadow=shadow
   scene.add(mesh)
   return mesh

@@ -1,46 +1,79 @@
 import {trackAt} from './fields.js'
 import {local,shelters,southPool,units} from './precincts.js'
 import {axes} from './avenues.js'
-import {tree,redwood,planeTree,hedge,forest,contactMap,projectSun,twilight,finishMaterial,daylight,drawTrees} from './landscape.js'
+import {tree,redwood,planeTree,hedge,forest,contactMap,projectSun,twilight,finishMaterial,daylight,drawTrees,glow,horizon} from './landscape.js'
 import {clear,block,features,roads,dist2,inCampus,reserved,pond} from './layout.js'
 import {terrain,bridge,ridge} from './relief.js'
 import {buildCampus} from './architecture.js'
 export {clear}
 import * as T from './vendor/three.module.min.js'
+import {settings} from './settings.js'
 export const scene = new T.Scene()
 export const camera = new T.PerspectiveCamera(60,1,.12,660)
-export const renderer = new T.WebGLRenderer({canvas:document.querySelector('#world'), antialias:true, powerPreference:'high-performance'})
+export const renderer = new T.WebGLRenderer({canvas:document.querySelector('#world'), antialias:settings.antialias, powerPreference:'high-performance'})
+// Filmic highlight roll-off keeps sunlit render and the low sun from clipping.
+renderer.toneMapping=T.ACESFilmicToneMapping
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 scene.fog = new T.Fog(0xcfdce3,88,425)
 const sun=new T.DirectionalLight(0xffefd6,2.52)
-sun.castShadow=true
-sun.shadow.mapSize.set(2048,2048)
-Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:1,far:390})
-sun.shadow.normalBias=.026
-sun.shadow.bias=-.0002
+// Higher shadow levels use a sharper map that also reaches farther from the player.
+let reach=48,texels=2048
+export function shadowQuality(level){
+ sun.castShadow=level>0
+ if(!level)return
+ reach=[0,40,48,64][level]
+ texels=Math.min([0,1024,2048,4096][level],renderer.capabilities.maxTextureSize)
+ sun.shadow.mapSize.set(texels,texels)
+ Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,near:1,far:390})
+ sun.shadow.camera.updateProjectionMatrix()
+ sun.shadow.map?.dispose();sun.shadow.map=null
+}
+shadowQuality(settings.shadows)
+sun.shadow.normalBias=.03
+sun.shadow.bias=-.00025
 const fill=new T.HemisphereLight(0xe3efff,0xf2d9c7,1.52)
 scene.add(sun,sun.target,fill)
+// The sky supplies reflections only. Diffuse fill still comes from the
+// hemisphere light so PBR stone and Lambert foliage stay in balance.
+T.ShaderChunk.lights_fragment_maps=T.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );','')
+const pmrem=new T.PMREMGenerator(renderer),mirror=new T.Scene()
+const ground=new T.Mesh(new T.CircleGeometry(500,24).rotateX(-Math.PI/2),new T.MeshBasicMaterial())
+ground.position.y=-2;mirror.add(ground)
+// label, sun direction, sun colour, sun power, sky fill, ground fill, fill power,
+// haze, warmth, exposure, glow toward the sun, ground colour seen in reflections
 const skies=[
- ['日光',[-.74,1,.74],0xfff0da,3.18,0xd5ebff,0xeddfcb,1.43,0xcbdbe5,0],
- ['夕照',[-1,.41,.48],0xffbf83,4.08,0xc0d3ff,0xf9c9a8,1.18,0xe6bda4,1],
- ['晨光',[1,.68,.41],0xffe0b0,2.94,0xcbe5ff,0xf5d7b3,1.60,0xd9e3e7,.19]
+ ['日光',[-.74,1,.74],0xfff0da,4,0xd5ebff,0xeddfcb,1.05,0xcbdbe5,0,1.2,0xb7a991,0x6d6c62],
+ ['夕照',[-1,.41,.48],0xffbf83,4.9,0xc0d3ff,0xf9c9a8,.86,0xe6bda4,1,1.18,0xff9a52,0x6a5448],
+ ['晨光',[1,.68,.41],0xffe0b0,3.7,0xcbe5ff,0xf5d7b3,1.17,0xd9e3e7,.19,1.2,0xf0c28c,0x6e6a5f]
 ]
 const direction=new T.Vector3()
-let clock=-1
+let clock=-1,reflection=null,exposure=1,brightness=1
+export function setBrightness(k){brightness=k;renderer.toneMappingExposure=exposure*brightness}
+export const lightIndex=()=>clock
+export function setLight(i){clock=i-1;return cycleLight()}
 export function cycleLight(){
  clock=(clock+1)%skies.length
- const [label,vector,color,power,skyColor,groundColor,ambient,haze,warmth]=skies[clock]
+ const [label,vector,color,power,skyColor,groundColor,ambient,haze,warmth,preset,scatter,soil]=skies[clock]
+ exposure=preset
  direction.set(...vector).normalize().multiplyScalar(215)
  sun.color.set(color);sun.intensity=power
  fill.color.set(skyColor);fill.groundColor.set(groundColor);fill.intensity=ambient
- scene.fog.color.set(haze)
+ scene.fog.color.set(haze);horizon.value.set(haze);glow.value.set(scatter)
+ renderer.toneMappingExposure=exposure*brightness
  projectSun(direction,warmth)
+ // Bake the current sky into a prefiltered map for glossy reflections.
+ ground.material.color.set(soil)
+ const dome=sky.clone();dome.position.set(0,0,0);mirror.add(dome)
+ reflection?.dispose()
+ reflection=pmrem.fromScene(mirror,0,.1,1000)
+ mirror.remove(dome)
+ scene.environment=reflection.texture
  return label
 }
 export function followSun(x,z){
   const y=Math.max(0,camera.position.y-24)
-  const snap=t=>Math.round(t*22)/22
+  const step=2*reach/texels,snap=t=>Math.round(t/step)*step
   sun.target.position.set(snap(x),snap(y),snap(z))
   sun.position.copy(sun.target.position).add(direction)
 }
@@ -58,7 +91,7 @@ const shapes = {
   ring:new T.TorusGeometry(1,.09,7,26)
 }
 const chunks=[]
-const batches=new Map(),obj=new T.Object3D(),mat=new T.MeshLambertMaterial()
+const batches=new Map(),obj=new T.Object3D(),mat=settings.materials==='fine'?new T.MeshStandardMaterial({roughness:.84,metalness:0}):new T.MeshLambertMaterial()
 finishMaterial(mat)
 let followGrade=false
 function add(type,c,x,y,z,w,h,d,rx=0,ry=0,rz=0,shadow=true){
@@ -105,10 +138,19 @@ function sign(text,x,y,z,w,h,ink='#fffaeb',font='serif',vertical=false){
  mesh.position.set(x,y+(followGrade?terrain(x,z):0),z);scene.add(mesh);return mesh
 }
 const sky=daylight(scene)
+// View distance scales the far plane, building culling and tree switching
+// together. The sky dome shrinks to stay inside the far plane.
+let reachOut=1
+export function viewDistance(k){
+ reachOut=k
+ camera.far=660*k;camera.updateProjectionMatrix()
+ sky.scale.setScalar(Math.min(1,camera.far*.9/606))
+}
+export const viewScale=()=>reachOut
 export function atmosphere(){
  sky.position.copy(camera.position)
- drawTrees(camera)
- for(const {mesh,center,radius} of chunks)mesh.visible=Math.hypot(center.x-camera.position.x,center.z-camera.position.z)<radius+295
+ drawTrees(camera,reachOut)
+ for(const {mesh,center,radius} of chunks)mesh.visible=Math.hypot(center.x-camera.position.x,center.z-camera.position.z)<radius+295*reachOut
 }
 function lamp(x,z,s){
  let dark=0x303536
@@ -776,5 +818,5 @@ for(const [x,z,n,dx,dz] of [[-143,494,20,.95,-.13],[-121,456,20,.13,1.64],[-146,
 }
 forest(scene)
 contactMap()
-cycleLight()
+setLight(settings.light)
 bake()

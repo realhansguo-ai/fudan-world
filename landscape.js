@@ -187,6 +187,15 @@ function oak(detail,shrub=false,plane=false,conifer=false){
 }
 // Thin only the leaves between the chase camera and the airborne rider.
 const leafClearance={value:0}
+// Detail settings: distance to switch to high-detail trees, and the share
+// of grass blades drawn. Blades are in random order, so a prefix thins evenly.
+const lawns=[]
+let treeDetail=70,grassShare=1
+export function setTreeDetail(d){treeDetail=d}
+export function setGrass(k){
+ grassShare=k
+ for(const grass of lawns)grass.count=Math.floor(grass.userData.full*k)
+}
 // Fine blades for the lawns visible at walking height. All clumps on a
 // lawn share one geometry and draw call. Fade into the turf beyond 23 m.
 function lawnGrass(scene){
@@ -215,6 +224,7 @@ function lawnGrass(scene){
      #include <project_vertex>
    `)
    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n if(!gl_FrontFacing)normal=-normal;')
+   aerial(shader)
  }
  for(const [cx,cz,w,d,a] of [[-604,127.7,29,17,.22375],[136,-9,36,31,.021],[0,98,52,51,.017],
    [-364,-2,19,20,.01],[-352,6,16,13,.01],[-245,-.05,35,14,.01],
@@ -239,6 +249,7 @@ function lawnGrass(scene){
      grass.setMatrixAt(count++,o.matrix)
    }
    grass.count=count;grass.receiveShadow=true
+   grass.userData.full=count;lawns.push(grass)
    scene.add(grass)
    cells.push({x:cx,z:cz,meshes:[grass],level:2})
  }
@@ -249,7 +260,9 @@ export function forest(scene){
  planeBark.onBeforeCompile=shader=>{
    shader.vertexShader='varying float trunkY;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n trunkY=position.y;')
    shader.fragmentShader='varying float trunkY;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n if(trunkY<1.24)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.70,.61),.74);')
+   aerial(shader)
  }
+ barkMat.onBeforeCompile=shader=>aerial(shader)
  const leafMat=new T.MeshLambertMaterial({map:tile(512,canopy),vertexColors:true,side:T.DoubleSide,alphaTest:.46,emissive:0x0b1108})
  leafMat.map.anisotropy=2
  // Apply the same deformation in the directional shadow pass.
@@ -267,6 +280,7 @@ export function forest(scene){
  depth.onBeforeCompile=wind
  leafMat.onBeforeCompile=shader=>{
    wind(shader)
+   aerial(shader)
    shader.uniforms.leafClearance=leafClearance
    shader.uniforms.sunVector=solar
    shader.fragmentShader='uniform vec3 sunVector;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -321,12 +335,14 @@ export function forest(scene){
  pavingPlan()
  lawnGrass(scene)
 }
-export function drawTrees(camera){
+export function drawTrees(camera,reach=1){
  breeze.value=performance.now()*.00154
  leafClearance.value=camera.userData.leafClearance||0
+ const near=treeDetail,far=330*reach
  for(const {x,z,meshes,level} of cells){
   const d=Math.hypot(camera.position.x-x,camera.position.z-z,camera.position.y*.35)
-  const visible=level===0?d>=70&&d<330:level===1?d<70:d<98
+  const lawn=meshes[0]?.userData.full!==undefined
+  const visible=level===0?d>=near&&d<far:level===1?d<near:lawn?grassShare>0&&d<98:d<Math.max(98,near*1.4)
   for(const mesh of meshes)mesh.visible=visible
  }
 }
@@ -415,6 +431,38 @@ export function contactMap(){
  shade.needsUpdate=true
 }
 export const solar={value:new T.Vector3()},twilight={value:0}
+// Forward scattering warms the haze toward the sun. The sky dome and every
+// hazed surface use the same function, so the horizon has no visible seam.
+export const glow={value:new T.Color()},horizon={value:new T.Color()}
+const hazeTint=`
+  uniform vec3 fogSun,fogGlow;
+  vec3 hazeTint(vec3 ray,vec3 sun,vec3 base){
+    float toward=max(dot(ray,sun),0.);
+    return base+fogGlow*(.8*pow(toward,5.)+.55*pow(toward,36.));
+  }
+`
+export function aerial(shader){
+ shader.uniforms.fogSun=solar
+ shader.uniforms.fogGlow=glow
+ shader.fragmentShader=hazeTint+shader.fragmentShader.replace('#include <fog_fragment>',`
+  #ifdef USE_FOG
+    float fogFactor=smoothstep(fogNear,fogFar,vFogDepth);
+    vec3 hazeSun=normalize(mat3(viewMatrix)*fogSun);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeTint(normalize(-vViewPosition),hazeSun,fogColor),fogFactor);
+  #endif`)
+}
+// Painted facades: glazing in the texture is blue-grey, so it turns glossy
+// and picks up the sky; render and stone stay matte.
+export function facadeMaterial(mat){
+ mat.onBeforeCompile=shader=>{
+  aerial(shader)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    float pane=smoothstep(.012,.05,diffuseColor.b-diffuseColor.r)*(1.-smoothstep(.12,.3,diffuseColor.g));
+    roughnessFactor=mix(roughnessFactor,.16,pane);
+  `)
+ }
+}
 const cast=tile(2048,()=>{},true)
 // Project roof edges and tree crowns onto the distant ground. Inside the
 // local shadow camera's footprint, retain the live per-mesh shadows instead.
@@ -459,6 +507,7 @@ export function terrainMaterial(mat){
   shader.uniforms.uCover={value:cover}
   shader.uniforms.uShade={value:shade}
   shader.uniforms.uCast={value:cast}
+  aerial(shader)
   shader.vertexShader='varying vec3 vSite;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSite=vec3(position.x,uv.x,position.z);')
   shader.fragmentShader=`
   varying vec3 vSite;
@@ -508,7 +557,10 @@ export function terrainMaterial(mat){
     bool base=vSite.y<-.012 && vSite.y>-.022;
     bool lawn=base && zone.g>.48;
     bool walk=vSite.y>.0305 && vSite.y<.0395;
+    bool water=abs(vSite.y-.005)<.0004;
+    float surfaceRough=.9+.08*grains.g;
     if(lawn){
+      surfaceRough=1.;
       vec2 grassCoord=vec2(p.x*.74-p.y*.37,p.x*.37+p.y*.74);
       float strand=texture2D(uGrain,grassCoord*vec2(.63,.14)).r-.5;
       float tuft=texture2D(uGrain,grassCoord*.024).g-.5;
@@ -522,24 +574,30 @@ export function terrainMaterial(mat){
       bool sidewalk=abs(vSite.y-.032)<.00015 || (walk && (p.y>610. || p.y< -200.) && abs(vSite.y-.031)<.00015);
       float brick=courtyard || (!garden && !apron && (zone.r>.45 || sidewalk)) ? 1. : 0.;
       diffuseColor.rgb=pavement(p,brick,courtyard?1.:0.,grains,rough,cloud);
+      surfaceRough=.78+.18*rough+.1*grains.b;
       float soil=smoothstep(.41,.55,zone.b);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.076,.042)*(1.+grains.r*.81+rough*.44),soil);
     }else{
       diffuseColor.rgb*=1.+.5*grains.b+.19*rough+.10*cloud;
+      // Still water mirrors the sky; ripples break up the reflection.
+      if(water){diffuseColor.rgb*=.62;surfaceRough=.07+.1*grains.r;}
     }
     vec2 shadowUV=(p+vec2(1130.,696.))*1.12/2048.;
     float projected=texture2D(uCast,vec2(shadowUV.x,1.-shadowUV.y)).r;
     float farMask=smoothstep(24.,58.,length(cameraPosition-vSite));
     float softShade=(1.-projected)*farMask;
     diffuseColor.rgb*=occlusion*(1.-softShade*vec3(1.02,.91,.74));
+  `).replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    roughnessFactor=clamp(surfaceRough,.04,1.);
   `)
  }
 }
 export function daylight(scene){
  const sky=new T.Mesh(new T.SphereGeometry(606,36,20),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{grain:{value:noise},solar,twilight},
+  side:T.BackSide,depthWrite:false,uniforms:{grain:{value:noise},solar,twilight,horizon,fogSun:solar,fogGlow:glow},
   vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 v;uniform sampler2D grain;uniform vec3 solar;uniform float twilight;
+  fragmentShader:hazeTint+`varying vec3 v;uniform sampler2D grain;uniform vec3 solar,horizon;uniform float twilight;
   float field(vec2 p){
    vec2 k=floor(p),u=fract(p);
    return texture2D(grain,(k+u*u*(3.-2.*u)+.5)/512.).r;
@@ -556,7 +614,11 @@ export function daylight(scene){
    sky+=vec3(1.,.69,.38)*(.39+twilight*.59)*pow(cosine,11.);
    sky+=vec3(1.,.8,.57)*pow(cosine,145.)+vec3(1.,.93,.76)*smoothstep(.9997,.99992,cosine);
    gl_FragColor=vec4(sky,1.);
+   #include <tonemapping_fragment>
    #include <colorspace_fragment>
+   // Same haze as distant buildings, so the skyline melts into the sky.
+   float low=1.-smoothstep(-.02,.2,d.y);
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeTint(d,solar,horizon),low*low*.92);
   }`
  }))
  scene.add(sky);return sky
@@ -566,6 +628,17 @@ export function daylight(scene){
 export function finishMaterial(mat){
  mat.onBeforeCompile=shader=>{
   shader.uniforms.uGrain={value:noise}
+  aerial(shader)
+  // Dark neutral paint (lamp posts, railings, frames) reads as enamelled
+  // metal; blue-grey panels read as glass. Everything else stays matte.
+  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    float paint=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+    float chroma=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))-min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));
+    float enamel=(1.-smoothstep(.02,.07,paint))*(1.-smoothstep(.015,.05,chroma));
+    float glazed=smoothstep(.03,.09,diffuseColor.b-diffuseColor.r)*(1.-smoothstep(.25,.5,paint));
+    roughnessFactor=clamp(roughnessFactor+fine*.16-.44*enamel-.6*glazed,.18,1.);
+  `)
   shader.vertexShader='varying vec3 vSite;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     #ifdef USE_INSTANCING
