@@ -14,14 +14,15 @@ Open the game in a WebGL 2 browser and select **开始漫游 Play**. The menus a
 
 | Action · 操作 | Controls · 键鼠 |
 | --- | --- |
-| Move and look · 移动和转向 | WASD / arrow keys, drag the view |
+| Move and look · 移动和转向 | WASD / arrow keys. Click the view to lock the mouse, then move it to look (Esc unlocks) |
 | Run and jump · 奔跑和跳跃 | Shift, Space |
 | Ride a bike · 骑车 | B |
 | Fly or land · 飞行或降落 | G |
 | Climb, descend, boost · 上升、下降、加速 | Space, C, Shift |
-| Swing from a building or tree · 摆荡 | Hold E or the right mouse button, release to glide |
+| Swing from a building or tree · 摆荡 | Hold the left mouse button (or Q) for a left-hand web, the right button (or E) for a right-hand web, both for two webs. Releasing one drops that web; releasing both flings you into a glide |
 | Change camera or see the campus from above · 切换视角、俯瞰 | F, V |
 | Map and lighting · 地图和光照 | M, L |
+| Settings: resolution, quality, view distance, NPCs, controls, sound · 设置 | O or the gear button |
 
 ## Run locally · 本地运行
 

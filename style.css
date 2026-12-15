@@ -171,3 +171,26 @@ dialog:has(#campus:not([hidden])){width:min(92vw,920px,calc(88vh + 270px));max-w
 #directory{min-width:0}
 
 #start span[lang=en]{letter-spacing:.02em;font-size:.88em;font-weight:600}
+
+/* Settings */
+dialog:has(#prefs:not([hidden])){max-width:min(94vw,600px);max-height:88vh;overflow-y:auto}
+#prefs h3{margin:22px 0 4px;font-size:13px;letter-spacing:.08em;color:#8a94a8;font-weight:650}
+#prefs h3:first-of-type{margin-top:4px}
+.pref{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid #16396912}
+.pref label{font-size:15px;font-weight:600;white-space:nowrap}
+.pref em{font-style:normal;font-size:11px;font-weight:600;color:#a3542f;background:#fbeee4;padding:2px 6px;border-radius:6px;margin-left:8px}
+.seg{display:flex;background:#eef2f6;border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap;justify-content:flex-end}
+.seg button{padding:6px 11px;border-radius:8px;font-size:13px;color:#495468}
+.seg button:hover{transform:none;background:#e2e9f1}
+.seg button.selected{background:#fff;color:var(--ink);box-shadow:0 1px 4px #1a2b4a26}
+.seg button:disabled{cursor:default;opacity:.5}.seg button.selected:disabled{opacity:1}
+.pref input[type=range]{flex:1;max-width:210px;margin-left:auto;accent-color:var(--blue)}
+.pref output{margin-left:-6px}
+.pref output{width:46px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:#495468}
+#reloadBar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fbeee4;color:#7a3a1c;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:6px}
+#reloadBar button{background:#a3542f;color:#fff;border-radius:9px;padding:7px 12px;font-size:13px;white-space:nowrap}
+.prefActions{display:flex;gap:10px;margin-top:22px;justify-content:flex-end}
+.prefActions button{padding:10px 18px;border-radius:12px;background:#eef2f6;font-size:14px}
+#prefsDone{background:var(--blue);color:#fff}
+.nohints .keys{display:none!important}
+@media(max-width:520px){.pref{flex-wrap:wrap}.seg{flex:1 1 100%;justify-content:stretch}.seg button{flex:1}.pref input[type=range]{max-width:none}}

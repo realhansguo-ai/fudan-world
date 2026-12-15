@@ -1,8 +1,9 @@
 import * as T from './vendor/three.module.min.js'
 
-// Three braided filaments share one dynamic buffer. The wrist is animated in
-// third person. In first person the strand starts just outside the lower right.
-export function silk(scene){
+// Each hand owns a strand of three braided filaments in one dynamic buffer.
+// The wrists are animated in third person. In first person each strand starts
+// just outside the lower corner of the view on its own side.
+function strand(scene){
  const strands=new T.Group(),start=new T.Vector3(),axis=new T.Vector3()
  const a=new T.Vector3(),b=new T.Vector3(),tmp=new T.Vector3()
  const lines=[]
@@ -22,12 +23,12 @@ export function silk(scene){
  strands.add(guide)
  const knot=new T.Mesh(new T.IcosahedronGeometry(.16,1),new T.MeshBasicMaterial({color:0xe3f9ff}))
  strands.add(knot);scene.add(strands);strands.visible=false
- return (anchor,player,camera)=>{
+ return (anchor,wrist,side,player,camera)=>{
    strands.visible=!!anchor
    if(!anchor)return
    knot.position.copy(anchor)
-   if(player.root.visible)player.wrist.getWorldPosition(start)
-   else camera.localToWorld(start.set(.23,-.32,-.37))
+   if(player.root.visible)wrist.getWorldPosition(start)
+   else camera.localToWorld(start.set(.23*side,-.32,-.37))
    axis.subVectors(anchor,start)
    a.set(0,Math.abs(axis.y)<.95*axis.length()?1:0,Math.abs(axis.y)<.95*axis.length()?0:1).cross(axis).normalize()
    b.crossVectors(a,axis).normalize()
@@ -40,5 +41,12 @@ export function silk(scene){
      }
      points.needsUpdate=true
    }
+ }
+}
+export function silk(scene){
+ const left=strand(scene),right=strand(scene)
+ return (anchors,player,camera)=>{
+   left(anchors.left,player.wrists[0],-1,player,camera)
+   right(anchors.right,player.wrists[1],1,player,camera)
  }
 }

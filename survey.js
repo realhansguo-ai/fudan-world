@@ -3,6 +3,7 @@ import {outerPlans,outerBuilding} from './outer.js'
 import {studies,drawStudy} from './studies.js'
 import {plans,buildBlock} from './blocks.js'
 import * as T from './vendor/three.module.min.js'
+import {aerial} from './landscape.js'
 import {roof} from './air.js'
 import {studentMarket} from './courts.js'
 import {features,inside} from './layout.js'
@@ -181,6 +182,7 @@ export function survey(scene,api,front,Surface,parts){
  const clinker=grey.build(scene,greyMap)
  clinker.material.dispose()
  clinker.material=new T.MeshStandardMaterial({map:greyMap,bumpMap:greyMap,bumpScale:.036,roughness:.87,vertexColors:true,side:T.DoubleSide})
+ clinker.material.onBeforeCompile=aerial
 }
 
 // Second teaching building. The stepped north side encloses the south

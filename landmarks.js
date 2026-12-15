@@ -3,6 +3,7 @@ import {survey} from './survey.js'
 import {fourth,ramp} from './relief.js'
 import {registerSteps} from './layout.js'
 import * as T from './vendor/three.module.min.js'
+import {aerial} from './landscape.js'
 
 // Edges are one-based in the local snapshot, counted from the first node.
 // Only substitute the photographed frontage. Retain the full footprint for every other face.
@@ -481,5 +482,6 @@ export function landmarks(scene,api,front,Surface,bricks){
    const old=surface.material
    surface.material=new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:depth,side:T.DoubleSide,vertexColors:true,roughness:.84})
    old.dispose()
+   surface.material.onBeforeCompile=aerial
  }
 }

@@ -45,7 +45,8 @@ function visible(p,q){
  }
  return true
 }
-function target(p,yaw,pitch,old){
+// hand: -1 left, 1 right. Each hand prefers anchors ahead and to its own side.
+function target(p,yaw,pitch,old,hand=0,taken=null){
  const candidates=[],sx=-Math.sin(yaw),sz=-Math.cos(yaw)
  for(let i=cell(p.x-116);i<=cell(p.x+116);i++)
  for(let j=cell(p.z-116);j<=cell(p.z+116);j++){
@@ -54,8 +55,9 @@ function target(p,yaw,pitch,old){
    for(const q of zone.points){
      const x=q.x-p.x,z=q.z-p.z,h=q.y-p.y-1
      const along=x*sx+z*sz,side=Math.abs(x*sz-z*sx)
-     if(q===old||along<5||along>115||side>along*1.24||h<3.2||h>150)continue
-     const score=side/(along+4)*45+Math.abs(along-33)*.29+
+     if(q===old||q===taken||along<5||along>115||side>along*1.24||h<3.2||h>150)continue
+     const lateral=hand*(x*-sz+z*sx)/(along+4)
+     const score=(hand?Math.abs(lateral-.3)*38+(lateral<-.05?14:0):side/(along+4)*45)+Math.abs(along-33)*.29+
        Math.abs(Math.atan2(h,along)-clamp(.42-pitch,.18,1.26))*19
      candidates.push({q,score})
    }
@@ -93,20 +95,30 @@ function landing(p){
 }
 export function movement(p,signal=()=>{}){
  const v=new Vector3(),radial=new Vector3(),prev=new Vector3()
- let mode='',anchor=null,length=0,timer=0,age=0,takeoff=0,goal=null,holding=false
- let old=null,limit=false,exitGate=0
+ let mode='',takeoff=0,goal=null
+ let limit=false,exitGate=0
+ // One strand per hand. Each holds, attaches and lets go independently.
+ const hands={
+   left:{side:-1,holding:false,anchor:null,length:0,age:0,timer:0,old:null},
+   right:{side:1,holding:false,anchor:null,length:0,age:0,timer:0,old:null}
+ }
+ const both=[hands.left,hands.right]
+ const other=hand=>hand===hands.left?hands.right:hands.left
+ const attached=()=>both.some(hand=>hand.anchor)
  function change(next){
    mode=next
-   if(next!=='swing')anchor=null
+   if(next!=='swing')for(const hand of both)hand.anchor=null
    if(next!=='landing')goal=null
    signal(next)
  }
+ function letGo(){for(const hand of both){hand.holding=false;hand.old=null}}
  function reset(){
-   holding=false;old=null;timer=age=length=takeoff=0;limit=false
+   for(const hand of both){hand.holding=false;hand.old=null;hand.timer=hand.age=hand.length=0}
+   takeoff=0;limit=false
    exitGate=0;v.set(0,0,0);change('')
  }
  function fly(){
-   holding=false
+   letGo()
    if(mode==='flight'){
      takeoff=0;v.set(0,0,0);goal=landing(p)
      if(goal)change('landing')
@@ -118,35 +130,44 @@ export function movement(p,signal=()=>{}){
    v.multiplyScalar(.55)
    change('flight')
  }
- function hook(yaw,pitch){
-   const q=target(p,yaw,pitch,old)
-   timer=.15
+ function hook(hand,yaw,pitch){
+   const q=target(p,yaw,pitch,hand.old,hand.side,other(hand).anchor)
+   hand.timer=.15
    if(!q)return false
-   const first=!mode
-   anchor=q;old=q;age=0
-   length=radial.copy(p).sub(anchor).setY(p.y+1-anchor.y).length()
+   const first=!mode,joining=mode==='swing'&&other(hand).anchor
+   hand.anchor=q;hand.old=q;hand.age=0
+   hand.length=radial.copy(p).sub(q).setY(p.y+1-q.y).length()
    if(first||mode==='flight'||mode==='landing'){
      v.clampLength(0,32)
      v.x-=Math.sin(yaw)*14;v.z-=Math.cos(yaw)*14
      v.y=Math.max(v.y,first?21:6)
-   }else if(v.y<0)v.y*=.45
-   change('swing')
+   }else if(!joining&&v.y<0)v.y*=.45
+   if(mode!=='swing')change('swing')
    return true
  }
- function web(on,yaw,pitch){
-   holding=on
+ // A released hand drops its strand. Letting go of the last strand flings
+ // the rider into a glide.
+ function web(name,on,yaw,pitch){
+   const hand=hands[name]
+   hand.holding=on
    if(!on){
-     old=null
-     if(mode==='swing'){
-       v.y=Math.max(v.y,4.8)
-       change('coast')
+     hand.old=null
+     if(hand.anchor){
+       hand.anchor=null
+       if(mode==='swing'&&!attached()){
+         v.y=Math.max(v.y,4.8)
+         change('coast')
+       }
      }
      return
    }
-   if(!hook(yaw,pitch)){
-     if(!mode){holding=false;signal('miss')}
-     else if(mode!=='coast'){v.clampLength(0,38);change('coast')}
+   if(!hook(hand,yaw,pitch)){
+     if(!mode){hand.holding=false;signal('miss')}
+     else if(mode!=='coast'&&!attached()){v.clampLength(0,38);change('coast')}
    }
+ }
+ function release(){
+   for(const name of ['left','right'])if(hands[name].holding)web(name,false)
  }
  function step(dt,{x,z,yaw,pitch,lift,boost}){
    if(!mode)return
@@ -155,8 +176,10 @@ export function movement(p,signal=()=>{}){
    const dx=(x*cos+z*sin)*scale,dz=(z*cos-x*sin)*scale
    let edge=false
    for(let i=0;i<n&&mode;i++){
-     timer-=h
-     if(holding&&!anchor&&timer<=0)hook(yaw,pitch)
+     for(const hand of both){
+       hand.timer-=h
+       if(hand.holding&&!hand.anchor&&hand.timer<=0)hook(hand,yaw,pitch)
+     }
      if(mode==='flight'){
        if(lift||p.y>=takeoff-.3)takeoff=0
        const speed=boost?90:39
@@ -186,27 +209,35 @@ export function movement(p,signal=()=>{}){
        // Tangential steering and gravity. Only a taut line can pull. Reel
        // in while approaching the pivot so low branches clear the pavement.
        v.y-=15.4*h
-       const steer=anchor?14:8
+       // Two strands reel in faster and steer harder than one.
+       const pair=hands.left.anchor&&hands.right.anchor
+       const steer=pair?18:attached()?14:8
        v.x+=(dx*steer-v.x*.055)*h;v.z+=(dz*steer-v.z*.055)*h
-       if(anchor){
-         age+=h
+       for(const hand of both){
+         const anchor=hand.anchor
+         if(!anchor)continue
+         hand.age+=h
          radial.copy(p).sub(anchor);radial.y+=1
          const d=radial.length()
          radial.normalize()
          const along=v.dot(radial)
-         if(along<0)length=Math.min(length,d+.04)
+         if(along<0)hand.length=Math.min(hand.length,d+.04)
          const minLength=clamp(anchor.y-6,3,19)
-         if(length>minLength)length=Math.max(minLength,length-(anchor.y>30?19:12)*h)
-         if(d>=length-.1){
-           const pull=Math.max(0,along+Math.max(0,d-length)*16)
+         if(hand.length>minLength)hand.length=Math.max(minLength,hand.length-(anchor.y>30?19:12)*(pair?1.3:1)*h)
+         if(d>=hand.length-.1){
+           const pull=Math.max(0,along+Math.max(0,d-hand.length)*16)
            v.addScaledVector(radial,-pull)
          }
-         if(age>.28&&(radial.x*sin+radial.z*cos<-.46||age>2.85||d<2.7)){
-           v.y=Math.max(v.y,5)
-           change('coast');timer=.11
+         // Past the pivot, the strand detaches and re-shoots while held.
+         if(hand.age>.28&&(radial.x*sin+radial.z*cos<-.46||hand.age>2.85||d<2.7)){
+           hand.anchor=null;hand.timer=.11
+           if(!attached()){
+             v.y=Math.max(v.y,5)
+             change('coast')
+           }
          }
        }
-       v.clampLength(0,48)
+       v.clampLength(0,hands.left.anchor&&hands.right.anchor?54:48)
      }
      prev.copy(p)
      p.addScaledVector(v,h)
@@ -223,10 +254,11 @@ export function movement(p,signal=()=>{}){
        if(prev.y>=top+.18){p.y=top+.18;v.y=0}
        else{
          p.x=prev.x;p.z=prev.z;v.x=v.z=0
-         if(anchor){
+         if(attached()){
            // Redirect momentum up the wall so a held swing can crest its ledge.
            v.y=Math.max(v.y,Math.min(34,Math.sqrt(31*Math.max(4,top-p.y+4))))
-           timer=.18;change('coast')
+           for(const hand of both)hand.timer=.18
+           change('coast')
          }
        }
      }
@@ -237,11 +269,11 @@ export function movement(p,signal=()=>{}){
        if(p.y<=floor||mode!=='landing'&&top&&p.y<=top+.18){
          if(canLand(p.x,p.z)){
            p.y=floor
-           if(holding&&hook(yaw,pitch)){v.y=12;continue}
+           if(both.some(hand=>hand.holding&&hook(hand,yaw,pitch))){v.y=12;continue}
            reset()
          }else{
            p.y=Math.max(p.y,floor+.5,roofAt(p.x,p.z,.4)+.2)
-           v.set(0,0,0);goal=landing(p);holding=false
+           v.set(0,0,0);goal=landing(p);letGo()
            change(goal?'landing':'flight')
          }
        }
@@ -250,5 +282,9 @@ export function movement(p,signal=()=>{}){
    if(edge&&!limit)signal('edge')
    limit=edge
  }
- return {step,fly,web,reset,v,get mode(){return mode},get anchor(){return anchor},get holding(){return holding}}
+ return {step,fly,web,release,reset,v,get mode(){return mode},
+   get anchors(){return {left:hands.left.anchor,right:hands.right.anchor}},
+   get anchor(){return hands.right.anchor||hands.left.anchor},
+   get holding(){return hands.left.holding||hands.right.holding},
+   isHolding:name=>hands[name].holding}
 }

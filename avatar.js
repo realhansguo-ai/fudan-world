@@ -87,7 +87,8 @@ export function student(npc=false,colors=['#252439','#fff7e7','#ff9c19']){
   part(bike,ink,0,1.09,.1,.29,.118,.39,.052)
  }
  let stride=0
- const wrist=group(arms[1],0,-.61,-.03)
+ // arms[0] is the left arm and arms[1] the right: the face looks down -z.
+ const wrists=arms.map(arm=>group(arm,0,-.61,-.03)),wrist=wrists[1]
  const direction=new T.Vector3(),down=new T.Vector3(0,-1,0)
  function animate(t,speed,riding=false,jump=0,grade=0,air=null){
   const airborne=!!air?.mode,fast=airborne?Math.min(1,air.v.length()/42):0
@@ -111,11 +112,16 @@ export function student(npc=false,colors=['#252439','#fff7e7','#ff9c19']){
     legs[i].rotation.x=air?.anchor?.29+phase*.53:airborne?-.4-fast*.56+phase*.32:riding?.34+phase*.37*Math.sin(stride*2):wave*phase
     legs[i].position.y=.91+(riding?.18+phase*Math.cos(stride*2)*.14:0)
   }
+  // Each arm reaches along its own strand.
   if(air?.anchor){
-    direction.copy(air.anchor)
-    body.worldToLocal(direction).sub(arms[1].position).normalize()
-    arms[1].quaternion.setFromUnitVectors(down,direction)
+    const {left,right}=air.anchors
+    ;[left,right].forEach((anchor,i)=>{
+      if(!anchor)return
+      direction.copy(anchor)
+      body.worldToLocal(direction).sub(arms[i].position).normalize()
+      arms[i].quaternion.setFromUnitVectors(down,direction)
+    })
   }
  }
- return {root,wrist,animate,colors:[hair,shirt,pack]}
+ return {root,wrist,wrists,animate,colors:[hair,shirt,pack]}
 }
