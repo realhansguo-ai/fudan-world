@@ -194,3 +194,7 @@ dialog:has(#prefs:not([hidden])){max-width:min(94vw,600px);max-height:88vh;overf
 #prefsDone{background:var(--blue);color:#fff}
 .nohints .keys{display:none!important}
 @media(max-width:520px){.pref{flex-wrap:wrap}.seg{flex:1 1 100%;justify-content:stretch}.seg button{flex:1}.pref input[type=range]{max-width:none}}
+.contact{margin:18px 0 0;padding-top:14px;border-top:1px solid #16396918;font-size:14px;color:#576686}
+.contact a{color:var(--blue);font-weight:600;text-decoration:none;margin-left:4px}
+.contact a:hover{text-decoration:underline}
+.contact a+a::before{content:'·';color:#9aa3b5;margin:0 8px 0 0}

@@ -720,4 +720,23 @@ onSettings((s,changed)=>{
    else renderPrefs()
  }
 })
+
+// "Questions welcome" line in the help and settings panels. The address and
+// homepage come from the contact meta tags in index.html.
+{
+ const meta=name=>document.querySelector('meta[name="contact-'+name+'"]')?.content.trim()
+ const email=meta('email'),home=meta('home')
+ if(email||home)for(const line of document.querySelectorAll('.contact')){
+   line.textContent='有问题或建议，欢迎联系：'
+   if(email){
+     const a=document.createElement('a');a.href='mailto:'+email;a.textContent=email
+     line.append(a)
+   }
+   if(home&&/^https?:\/\//.test(home)){
+     const a=document.createElement('a');a.href=home;a.target='_blank';a.rel='noopener'
+     a.textContent='个人主页';line.append(a)
+   }
+   line.hidden=false
+ }
+}
 requestAnimationFrame(frame)
