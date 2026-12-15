@@ -1,0 +1,21 @@
+# Working files
+.DS_Store
+*.log
+.env
+.env.*
+node_modules/
+__pycache__/
+*.pyc
+.codex/
+.agents/
+submission/
+
+# Only the regression baselines are needed from the independent build.
+/main-campus/*
+!/main-campus/campus-data.js
+!/main-campus/gis/
+/main-campus/gis/*
+!/main-campus/gis/buildings.csv
+
+# Reference only. No redistribution rights assumed.
+/gis/handan-official.pdf

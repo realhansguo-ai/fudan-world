@@ -1,0 +1,121 @@
+import * as T from './vendor/three.module.min.js'
+import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js'
+import { scene,pi } from './scene.js'
+const shapes=new Map()
+const paint=new Map()
+function group(parent,x=0,y=0,z=0){
+ let o=new T.Group();parent.add(o);o.position.set(x,y,z);return o
+}
+function part(parent,c,x,y,z,w,h,d,r=0){
+ let key=r===-1?'sphere':r===-2?'tyre':r===0?'cube':[w,h,d,r].join(',')
+ if(!shapes.has(key))shapes.set(key,r===-1?new T.SphereGeometry(.5,22,16):r===-2?new T.TorusGeometry(.39,.044,8,38):r?new RoundedBoxGeometry(w,h,d,2,r):new T.BoxGeometry())
+ if(!paint.has(c))paint.set(c,typeof c==='object'?c:new T.MeshStandardMaterial({color:c,roughness:.78}))
+ let m=new T.Mesh(shapes.get(key),paint.get(c));parent.add(m)
+ if(r===0||r===-1)m.scale.set(w,h,d)
+ m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;return m
+}
+const ink=0x1d2842,white=0xfffcf0,skin=0xf4ac78,sole=0xf9f3df
+export function student(npc=false,colors=['#252439','#fff7e7','#ff9c19']){
+ const root=group(scene),rig=group(root),body=group(rig,0,.89),head=group(body,0,1.03)
+ const [hair,shirt,pack]=colors.map(color=>new T.MeshStandardMaterial({color}))
+ // Hair tip at ~2.75 model units. Keep the original stylised proportions
+ // at a standing height of 1.74 m. Wheels are scaled independently.
+ rig.scale.setScalar(1.74/2.75)
+ const arms=[],legs=[]
+ const shade=new T.Mesh(new T.CircleGeometry(1,28),new T.MeshBasicMaterial({color:0x421f11,transparent:true,opacity:.17,depthWrite:false}))
+ shade.rotation.x=-pi/2;shade.position.y=.029;shade.scale.set(.365,.27,1);root.add(shade)
+ part(body,shirt,0,.37,0,.78,.78,.49,.18)
+ part(body,ink,0,.02,0,.72,.26,.46,.086)
+ part(body,skin,0,.79,0,.29,.24,.29,-1)
+ part(head,skin,0,.055,-.04,.96,.88,.89,.365)
+ part(head,hair,0,.22,.059,1.045,.94,1.006,.38)
+ part(head,hair,0,.4,-.071,1.07,.74,1,-1)
+ for(let s of [-1,1]){
+   part(head,skin,.473*s,.01,-.065,.171,.222,.161,-1)
+   part(head,hair,.432*s,.21,-.258,.176,.45,.22,-1)
+   part(head,ink,.198*s,.01,-.472,.066,.115,.045,-1)
+   part(head,0xf58f77,.284*s,-.063,-.43,.116,.06,.039,-1)
+   part(body,pack,s*.283,.47,0,.092,.6,.543,.045)
+   let a=group(body,s*.46,.596,0);arms.push(a)
+   part(a,shirt,0,-.105,0,.235,.36,.34,.089)
+   part(a,skin,0,-.402,0,.18,.405,.204,.08)
+   part(a,skin,0,-.58,-.027,.204,.22,.227,-1)
+   let l=group(rig,s*.19,.91,0);legs.push(l)
+   part(l,ink,0,-.144,0,.346,.41,.444,.08)
+   part(l,skin,0,-.424,0,.204,.266,.221,.064)
+   part(l,white,0,-.61,0,.221,.239,.244,.046)
+   part(l,ink,0,-.542,0,.224,.038,.245,.015)
+   part(l,white,0,-.771,-.06,.302,.212,.474,.084)
+   part(l,ink,0,-.763,.127,.292,.123,.112,.035)
+   part(l,sole,0,-.848,-.056,.314,.095,.494,.036)
+ }
+ for(let i=-2;i<=2;i++)part(head,hair,i*.153,.31,-.428+Math.abs(i)*.032,.275,.4+.09*Math.cos(i*2),.2,-1).rotation.z=-.5
+ for(let i=-3;i<=3;i++)part(head,hair,i*.135,.058,.433-i*i*.017,.22,.48,.21,-1).rotation.z=-.2
+ part(head,hair,-.06,.757,-.042,.32,.14,.17,-1).rotation.z=.49
+ part(head,hair,.076,.74,-.038,.22,.121,.15,-1).rotation.z=-.54
+ part(body,pack,0,.349,.326,.644,.76,.326,.126)
+ part(body,pack,0,.234,.49,.51,.291,.15,.055)
+ part(body,0xb64c17,0,.311,.567,.433,.022,.014)
+ part(body,white,0,.568,.496,.19,.11,.035,.015)
+ part(body,0x2855a6,0,.566,.518,.113,.033,.012)
+ if(!npc){
+   part(body,0xffe5ac,0,.698,.32,.291,.211,.102,.045)
+   part(body,white,-.346,.319,.31,.132,.294,.141,.044)
+   part(body,0x5eced8,-.346,.491,.308,.086,.078,.086,.021)
+   part(body,pack,-.342,.239,.321,.172,.244,.201,.052)
+   part(body,0xffe2a1,.149,.278,.583,.046,.088,.024,.009)
+ }
+ const bike=group(root),wheels=[]
+ bike.scale.setScalar(.78)
+ bike.visible=false
+ if(!npc){
+  const frame=0x2799c2
+  function bar(y,z,y2,z2,c=frame,t=.056){
+    let m=part(bike,c,0,(y+y2)/2,(z+z2)/2,t,Math.hypot(y-y2,z-z2),t)
+    m.rotation.x=Math.atan2(z2-z,y2-y)
+  }
+  for(let s of [-1,1]){
+    const wheel=group(bike,0,.433,s*.73);wheels.push(wheel)
+    part(wheel,ink,0,0,0,1,1,1,-2).rotation.y=pi/2
+    for(let i=0;i<9;i++)part(wheel,0xd7d9d2,0,0,0,.023,.76,.015).rotation.x=pi*i/9
+    bar(.43,s*.73,.54,0)
+    bar(.43,s*.73,1.1,s==1?.1:-.54)
+  }
+  bar(.54,0,1.05,-.54);bar(.54,0,1.1,.1);bar(1,.1,1,-.54)
+  bar(1,-.58,1.33,-.49,ink)
+  part(bike,ink,0,1.33,-.49,.99,.062,.059)
+  part(bike,ink,0,1.09,.1,.29,.118,.39,.052)
+ }
+ let stride=0
+ const wrist=group(arms[1],0,-.61,-.03)
+ const direction=new T.Vector3(),down=new T.Vector3(0,-1,0)
+ function animate(t,speed,riding=false,jump=0,grade=0,air=null){
+  const airborne=!!air?.mode,fast=airborne?Math.min(1,air.v.length()/42):0
+  shade.visible=!airborne
+  stride+=speed
+  bike.visible=riding
+  bike.rotation.x=grade
+  wheels.forEach(m=>m.rotation.x=-stride/(.39*.78))
+  rig.position.y=riding?.306:jump
+  body.rotation.x=airborne?(air.anchor?.25:-.12-.68*fast):riding?-.27:0
+  rig.rotation.x=air?.anchor?Math.min(.48,fast*.7):0
+  rig.rotation.z=air?.anchor?-.19:0
+  if(airborne)rig.position.y=.16
+  head.rotation.x=airborne?-body.rotation.x*.7:0
+  const wave=speed||jump?Math.sin(stride*4.27)*.65:0
+  body.position.y=.89+(wave?Math.abs(wave)*.049:Math.sin(t*2)*.012)
+  head.rotation.y=.09*Math.sin(t*1.32)
+  for(let i=0;i<2;i++){
+    let phase=i?1:-1
+    arms[i].rotation.set(airborne?(air.anchor?-.56:.43+fast*1.87):riding?1.08:-wave*phase+(jump?.65:0),0,airborne?phase*(air.anchor?.49:.97-.63*fast):0)
+    legs[i].rotation.x=air?.anchor?.29+phase*.53:airborne?-.4-fast*.56+phase*.32:riding?.34+phase*.37*Math.sin(stride*2):wave*phase
+    legs[i].position.y=.91+(riding?.18+phase*Math.cos(stride*2)*.14:0)
+  }
+  if(air?.anchor){
+    direction.copy(air.anchor)
+    body.worldToLocal(direction).sub(arms[1].position).normalize()
+    arms[1].quaternion.setFromUnitVectors(down,direction)
+  }
+ }
+ return {root,wrist,animate,colors:[hair,shirt,pack]}
+}

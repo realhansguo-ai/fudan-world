@@ -1,0 +1,561 @@
+import {movement,roofAt} from './air.js'
+import {silk} from './silk.js'
+import {radar,mapView} from './navigation.js'
+import {tours,start,stops,localName,groundHeight} from './layout.js'
+import * as T from './vendor/three.module.min.js'
+import {scene,cycleLight,camera,renderer,pi,followSun,atmosphere,clear} from './scene.js'
+import {student} from './avatar.js'
+const $=id=>document.getElementById(id)
+const icons={
+ sun:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+ wing:'<path d="M21 3 3 10l7 3 3 8zM10 13 21 3"/>',
+ web:'<path d="M12 2v20M2 12h20M5 5l14 14M5 19 19 5M12 3l6.4 2.6L21 12l-2.6 6.4L12 21l-6.4-2.6L3 12l2.6-6.4ZM12 7l3.5 1.5L17 12l-1.5 3.5L12 17l-3.5-1.5L7 12l1.5-3.5Z"/>',
+ boost:'<path d="m4 5 7 7-7 7m9-14 7 7-7 7"/>',
+ sink:'<path d="M12 4v17m-7-7 7 7 7-7"/>',
+ eye:'<path d="M2 12Q12-5 22 12Q12 29 2 12Z"/><circle cx="12" cy="12" r="3.3"/>',
+ fly:'<path d="M2 12 12 3l10 9M2 19l10-8 10 8"/>',
+ play:'<path d="M5 4Q5 1 8 2.5L21 10.5Q23 12 21 13.5L8 21.5Q5 23 5 20Z" fill="currentColor"/>',
+ shirt:'<path d="M8 3L2 6l2 5 3-1v11h10V10l3 1 2-5-6-3a4 4 0 0 1-8 0Z"/>',
+ pin:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>',
+ down:'<path d="m6 9 6 6 6-6"/>',
+ up:'<path d="M12 20V3m-7 7 7-7 7 7"/>',
+ help:'<circle cx="12" cy="12" r="9.5"/><path d="M9.4 9a2.7 2.7 0 1 1 4 2.5Q12 12.2 12 14M12 17v.1"/>',
+ expand:'<path d="M3 9V4h5M16 4h5v5M3 15v5h5M16 20h5v-5"/>',
+ mute:'<path d="M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m0-5-5 5"/>',
+ sound:'<path d="M3 9h4l5-4v14l-5-4H3ZM16 9q3 3 0 6M19 6q5 6 0 12"/>',
+ close:'<path d="M6 6l12 12M6 18 18 6"/>',
+ home:'<path d="M3 11l9-8 9 8v10h-7v-7h-4v7H3Z"/>',
+ map:'<path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/>',
+ bike:'<circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="m5 16 4-7h7l-5 7H5m6 0L8 6H6m13 10L15 4h3"/>',
+ flag:'<path d="M5 22V4q3-2 7 0t8 0v10q-4 2-8 0t-7 0"/>'
+}
+const svg=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">'+icons[name]+'</svg>'
+document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=svg(el.dataset.icon))
+let aerial=false,altitude=165,playing=false, dressing=false, riding=false, yaw=0, pitch=.17, distance=6.65
+const portrait=()=>innerWidth/innerHeight<=.8
+const player=student()
+const pos=player.root.position
+const drawSilk=silk(scene)
+const air=movement(pos,airStatus)
+const marker=new T.Group()
+const halo=new T.Mesh(new T.RingGeometry(.73,1,40),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide,depthTest:false}))
+const core=new T.Mesh(new T.CircleGeometry(.76,40),new T.MeshBasicMaterial({color:0x165ce2,side:T.DoubleSide,depthTest:false}))
+halo.renderOrder=20;core.renderOrder=21
+halo.rotation.x=core.rotation.x=-pi/2
+marker.add(halo,core);marker.visible=false;scene.add(marker)
+pos.set(start[0],.04,start[1])
+player.root.rotation.y=.22
+const people=[[-15,134.4,1],[14,133.7,-1],[28,145,1],[-24,146,-1],[-17,52,1],[14,53,-1],[-608,106,1],[-500,173,-1]].map(([x,z,s],i)=>{
+ const npc=student(true,['#412922',['#ffb198','#f9ebdb','#689bea','#ffdc62'][i%4],['#485472','#b48758','#943c24'][i%3]])
+ npc.root.scale.setScalar(.96+(i%4)*.023);npc.root.position.set(x,.04,z)
+ return {npc,x,z,s}
+})
+function resize(){
+ camera.aspect=innerWidth/innerHeight
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.7,Math.sqrt(3200000/(innerWidth*innerHeight))))
+ renderer.setSize(innerWidth,innerHeight,false)
+}
+resize();addEventListener('resize',resize)
+// Each preview is rendered at its actual starting point.
+const origins=[
+ [6,-232.77,315,0,-.116,54],
+ [1,0,145.6,0,-.455,82],
+ [2,-602.88,131.2,.224,-.112,58],
+ [3,-524.7,179,.224,-.13,60],
+ [5,-538.5,270.46,.218,-.08,54],
+ [7,-398,73.2,.031,-.25,65],
+ [8,-155.51,124,.031,-.146,61],
+ ...tours.flat().filter(([title,,,,,,source])=>source==='实景参考'&&!/第四|立人/.test(title))
+]
+let firstPerson=true,origin=0,zoom=0
+function selectOrigin(step){
+ origin=(origin+step+origins.length)%origins.length
+ const [index,x,z,angle]=origins[origin]
+ pos.set(x,.04,z);yaw=angle
+ $('origin').textContent=typeof index==='string'?index:stops[index][0]
+}
+selectOrigin(0)
+$('prev').onclick=()=>selectOrigin(-1)
+$('next').onclick=()=>selectOrigin(1)
+function toggleFirst(){
+ if(aerial)setAerial(false)
+ if(air.mode)restoreView=null
+ if(riding){mount(false);firstPerson=false}
+ firstPerson=!firstPerson
+ pitch=firstPerson?-.06:.09
+ $('perspective').classList.toggle('active',!firstPerson)
+ notice(firstPerson?'第一人称 · 拖动画面环顾四周':'第三人称 · 滚轮调整距离')
+}
+$('perspective').onclick=toggleFirst
+let swingOffset=0
+function view(){
+ camera.userData.leafClearance=0
+ const speed=air.mode?Math.min(1,air.v.length()/90):0
+ const high=aerial?1:air.mode?Math.min(1,Math.max(0,pos.y/85)):0
+ scene.fog.near=88+172*high;scene.fog.far=425+180*high
+ if(!dressing&&!aerial&&(!playing||firstPerson&&!riding)){
+  const [,,,angle,tilt,fov]=origins[origin]
+  marker.visible=player.root.visible=false
+  camera.near=.066
+  camera.fov=playing?(portrait()?78:Math.max(49,Math.min(64,2*Math.atan(1.055/camera.aspect)*180/pi)))+zoom:portrait()?Math.min(105,fov+36):fov
+  camera.position.set(pos.x,playing?1.62+pos.y+height:pos.y+1.62,pos.z)
+  camera.rotation.set(playing?-pitch:-tilt,playing?yaw:angle,0,'YXZ')
+  if(air.mode){camera.fov+=speed*11;camera.near=air.anchor?.09:.09+high*.94}
+  if(air.mode)camera.userData.leafClearance=1.8
+  camera.clearViewOffset()
+  followSun(pos.x,pos.z)
+  return
+ }
+ let small=portrait(),shift=playing||small?0:.143
+ let angle=playing?yaw:0,tilt=playing?pitch:small?-.295:-.197
+ camera.near=aerial?5:.2
+ camera.fov=dressing?48:playing?64:small?92:78
+ let dist=playing?distance:small?7:5.83
+ let y=playing?1.42+Math.sin(tilt)*dist:small?1.22:2.25
+ if(dressing){
+   dist=small?5.05:3.06
+   tilt=small?.207:.085
+   y=pos.y+(small?1.25:1.1)
+ }
+ if(playing&&!aerial&&!dressing){
+   if(air.mode){
+     dist+=speed*2;camera.fov+=speed*10
+     if(air.mode==='flight'||air.mode==='landing')tilt=Math.min(1.47,tilt+.49*high)
+     angle+=swingOffset*Math.cos(tilt)
+   }
+   const limit=dist
+   for(let i=.45;i<limit;i+=.23){
+    const x=pos.x+i*Math.sin(angle)*Math.cos(tilt),z=pos.z+i*Math.cos(angle)*Math.cos(tilt)
+    if(air.mode?roofAt(x,z,.25)>pos.y+1.35+i*Math.sin(tilt):!clear(x,z,"camera")){
+      dist=Math.max(.34,i-.14);break
+    }
+   }
+   y=pos.y+(air.mode?1.54+Math.sin(tilt)*dist:Math.max(.42,Math.min(2.98,1.32+.19*dist)+height*.55+Math.sin(tilt)*dist))
+   if(air.mode){
+     camera.near=Math.min(dist*.36,.21+high*1.65)
+     camera.userData.leafClearance=dist+.45
+   }
+   player.root.visible=dist>1.43
+ }else player.root.visible=true
+ marker.visible=aerial
+ if(aerial){
+   marker.position.copy(pos);marker.position.y=pos.y+1.2
+   marker.scale.setScalar(altitude*.015)
+   tilt=1.11
+   dist=altitude
+   y=pos.y+dist*Math.sin(tilt)
+   player.root.visible=true
+ }
+ camera.position.set(pos.x+dist*Math.sin(angle)*Math.cos(tilt),y,pos.z+dist*Math.cos(angle)*Math.cos(tilt))
+ if(playing&&!aerial)camera.position.y=Math.max(camera.position.y,groundHeight(camera.position.x,camera.position.z)+.38)
+ camera.rotation.set(-tilt,angle,0,'YXZ')
+ camera.setViewOffset(innerWidth,innerHeight,-innerWidth*shift,playing||dressing?0:-innerHeight*(small?.083:.025),innerWidth,innerHeight)
+ followSun(pos.x,pos.z)
+}
+let last=0,lastRadar=-1
+let homeFrame=''
+function frame(ms){
+ const t=ms*.001
+ const dt=Math.min(.075,t-last);last=t
+ const preview=!playing&&!dressing?[origin,innerWidth,innerHeight].join(','):''
+ if(preview&&homeFrame===preview){requestAnimationFrame(frame);return}
+ homeFrame=preview
+ update(dt,t)
+ people.forEach(({npc,x,z,s},i)=>{
+   const delta=Math.sin(t*.14+i*.15)*5
+   if(i!==7){
+     npc.root.position.x=x+delta*s
+     npc.root.rotation.y=-pi/2*s*Math.sign(Math.cos(t*.14+i*.15))
+   }else{
+     npc.root.position.z=z-delta*s
+     npc.root.rotation.y=s*Math.cos(t*.14+i*.15)>0?0:pi
+   }
+   npc.root.position.y=.04+groundHeight(npc.root.position.x,npc.root.position.z)
+   npc.animate(t,Math.abs(Math.cos(t*.14+i*.15))*.84*dt)
+ })
+ if(playing&&t-lastRadar>.08){
+  radar(pos,yaw,found)
+  lastRadar=t
+ }
+ view();drawSilk(air.anchor,player,camera);atmosphere(t)
+ renderer.render(scene,camera)
+ $('loading').style.opacity=0
+ requestAnimationFrame(frame)
+}
+const panel=$('panel'),held=new Set()
+let dragging=null,stickX=0,stickY=0,walking=0,height=0,velocity=0,toastTimer
+function load(key,fallback){
+ try{return JSON.parse(localStorage.getItem('fudan.'+key))??fallback}catch{return fallback}
+}
+function save(key,value){
+ try{localStorage.setItem('fudan.'+key,JSON.stringify(value))}catch{}
+}
+let audio=null,sound=false
+function tone(freq,when=0,length=.4,volume=.07){
+ if(!sound)return
+ let a=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+when
+ a.frequency.value=freq
+ g.gain.setValueAtTime(.001,t)
+ g.gain.exponentialRampToValueAtTime(volume,t+.015)
+ g.gain.exponentialRampToValueAtTime(.0001,t+length)
+ a.connect(g).connect(audio.destination)
+ a.start(t);a.stop(t+length)
+}
+$('sound').onclick=()=>{
+ if(!audio)audio=new AudioContext()
+ audio.resume()
+ sound=!sound
+ $('sound').title=sound?'关闭声音':'开启声音'
+ $('sound').setAttribute('aria-label',$('sound').title)
+ $('sound').innerHTML=svg(sound?'sound':'mute')
+ tone(660);tone(990,.13)
+}
+setInterval(()=>{
+ if(!document.hidden&&sound){
+ const f=1350+Math.random()*650
+ tone(f,0,.16,.011);tone(f*1.36,.105,.17,.013);tone(f*1.16,.22,.22,.009)
+ }
+},5400)
+$('light').onclick=()=>{
+ const title=cycleLight()
+ $('light').title=title+' · 切换光照 (L)'
+ homeFrame=''
+ notice(title)
+}
+if(!document.fullscreenEnabled)$('full').hidden=true
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+function notice(text){
+ clearTimeout(toastTimer)
+ $('toast').textContent=text;$('toast').style.opacity=1
+ toastTimer=setTimeout(()=>$('toast').style.opacity=0,3200)
+}
+function release(){
+ held.clear();dragging=null;stickX=stickY=0
+ if(air.holding)air.web(false)
+ for(const el of document.querySelectorAll('#gear .pressed'))el.classList.remove('pressed')
+ $('stick').firstElementChild.style.transform=''
+}
+function popup(id){
+ release()
+ for(let el of panel.querySelectorAll('section'))el.hidden=el.id!==id
+ panel.classList.toggle('outfit',id==='closet')
+ panel.showModal()
+}
+function close(){
+ panel.close()
+ if(dressing){dressing=false;player.root.rotation.y=.22;applyOutfit(outfit)}
+}
+panel.oncancel=e=>{e.preventDefault();close()}
+panel.onclick=e=>{
+ const b=panel.getBoundingClientRect()
+ if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()
+}
+panel.querySelector('.close').onclick=close
+$('help').onclick=()=>popup('instructions')
+const colors=[
+ ['发色','#252439','#733924','#d59347','#526882','#c87987'],
+ ['上衣','#fff7e7','#2764bd','#df4535','#57967b','#fec554'],
+ ['背包','#ff9c19','#243354','#bd3b26','#6e9fc9','#b887ce']
+]
+let outfit=load('outfit',[1,1,1]),draft
+function applyOutfit(vals){
+ colors.forEach((choices,i)=>player.colors[i].color.set(choices[vals[i]]))
+}
+applyOutfit(outfit)
+function swatches(){
+ $('options').replaceChildren()
+ colors.forEach(([label,...palette],i)=>{
+   let line=document.createElement('div');line.textContent=label
+   palette.forEach((c,j)=>{
+     let b=document.createElement('button')
+     b.style.background=c;b.classList.toggle('selected',draft[i]===j+1)
+     b.setAttribute('aria-label',label+(j+1))
+     b.onclick=()=>{draft[i]=j+1;applyOutfit(draft);swatches();player.root.rotation.y=i===2?.33:pi-.39}
+     line.append(b)
+   })
+   $('options').append(line)
+ })
+}
+$('custom').onclick=()=>{
+ dressing=true;draft=[...outfit];swatches();player.root.rotation.y=pi-.39;popup('closet')
+}
+$('save').onclick=()=>{outfit=draft;save('outfit',outfit);close();firstPerson=false;$('perspective').classList.add('active')}
+function mount(state){
+ riding=state
+ $('bike').classList.toggle('active',state)
+ $('bike').title=state?'下车':'骑车'
+ $('bike').setAttribute('aria-label',$('bike').title)
+ $('jump').hidden=state
+}
+function toggleBike(){
+ if(air.mode||height>0)return
+ mount(!riding)
+ pitch=riding?.09:firstPerson?-.06:.09
+ tone(980);tone(1360,.08)
+ notice(riding?'已骑上单车 · 按 B 或点单车图标下车':'已切换为步行')
+}
+function jump(){
+ if(!air.mode&&height===0&&!riding){velocity=3.28;tone(410,0,.18)}
+}
+function play(on){
+ release()
+ air.reset()
+ setAerial(false)
+ playing=on;selected=null
+ $('home').hidden=$('haze').hidden=on
+ $('hud').hidden=!on
+ $('toast').style.opacity=0
+ mount(false);velocity=height=yaw=0
+ distance=6.2;zoom=0
+ selectOrigin(0)
+ pitch=firstPerson?origins[origin][4]:.065
+ player.root.rotation.y=on?yaw:.22
+ $('place').textContent='邯郸校区'
+ if(on){tone(440);tone(554,.12);tone(660,.24)}
+}
+$('start').onclick=()=>play(true)
+$('back').onclick=()=>play(false)
+$('bike').onclick=toggleBike
+$('jump').onclick=jump
+const found=new Set(load('visited',[]))
+const medals=stops.map(([,x,z])=>{
+ const star=new T.Group()
+ const gold=new T.MeshStandardMaterial({color:0xffb821,emissive:0xbc5f00,metalness:.2})
+ const ring=new T.Mesh(new T.TorusGeometry(.22,.014,8,36),gold)
+ star.add(ring,new T.Mesh(new T.OctahedronGeometry(.13),gold))
+ star.position.set(x,1.65,z);scene.add(star)
+ return star
+})
+function progress(){$('progress').querySelector('span').textContent='地标  '+found.size+' / '+stops.length}
+progress()
+let lastPlace=0,locationName='',selected=null
+function discover(t){
+ if(playing&&t-lastPlace>.22){locationName=localName(pos.x,pos.z);lastPlace=t}
+ if(selected&&Math.hypot(pos.x-selected.x,pos.z-selected.z)>4)selected=null
+ let place=playing?locationName:'邯郸校区',nearest=24
+ stops.forEach(([name,x,z,info],i)=>{
+   const m=medals[i]
+   m.visible=playing&&!found.has(i)
+   m.rotation.y=t*1.75+i
+   m.position.y=groundHeight(x,z)+(!firstPerson||riding?2.19:i===1||i===0?1.84:1.16)+Math.sin(t*2.1+i)*.075
+   if(!playing)return
+   const d=Math.hypot(pos.x-x,pos.z-z)
+   if(d<nearest&&!locationName.endsWith(" · 观察点")){nearest=d;place=name}
+   if(!air.mode&&d<2.85&&!found.has(i)){
+    found.add(i);save('visited',[...found]);progress();m.visible=false
+    notice((found.size===stops.length?'全部地标已集齐！':'打卡成功 · ')+name+'\n'+info)
+    ;[523,659,784,1046].forEach((f,j)=>tone(f,j*.1,.63))
+   }
+ })
+ if(playing&&selected)place=selected.name
+ if($('place').textContent!==place)$('place').textContent=place
+}
+function travel(i){
+ close();play(true)
+ const [name,x,z,,angle]=stops[i]
+ pitch=firstPerson?([-.32,-.469,-.139,-.17,-.072,-.145,-.164,-.275,-.143][i]??-.1):.065
+ yaw=player.root.rotation.y=angle
+ const offset=i===5?10.4:i===7?10.6:i===2||i===3?12.4:5.4
+ pos.set(x+offset*Math.sin(yaw),.04,z+offset*Math.cos(yaw))
+ notice(name+(found.has(i)?' · 已打卡':' · 走近金色标记打卡'))
+}
+function showMap(){
+ mapView(pos,yaw,found,travel,([x,z],name,angle,tilt)=>{
+   close();play(true)
+   pitch=firstPerson?(tilt??-.05):.065
+   pos.set(x,.04,z)
+   yaw=player.root.rotation.y=angle
+   if(name)selected={x,z,name}
+   notice(name?'已到达 · '+name:'已移动到所选位置附近')
+ })
+ popup('campus')
+}
+$('map').onclick=$('minimap').onclick=$('location').onclick=$('progress').onclick=showMap
+function setAerial(on){
+ aerial=on
+ $('fly').classList.toggle('active',on)
+ $('fly').title=on?'回到地面 (V)':'俯瞰校园 (V)'
+ $('fly').setAttribute('aria-label',$('fly').title)
+ scene.fog.near=on?260:88;scene.fog.far=on?605:425
+}
+function toggleAerial(){
+ setAerial(!aerial)
+ if(aerial)notice('俯瞰校园 · 拖动旋转，再点双箭头回到地面')
+}
+$('fly').onclick=toggleAerial
+let restoreView=null
+const airLabels={flight:'飞行',swing:'摆荡',coast:'滑翔',landing:'降落'}
+function airStatus(mode){
+ if(mode==='noLanding'){notice('附近没有落脚点，请先飞回校园');return}
+ if(mode==='miss'){notice('前方没有合适的挂点，转向楼顶或树冠再试');return}
+ if(mode==='edge'){notice('已到校园边缘，请转向');return}
+ if(mode&&restoreView===null&&!airUI){
+   restoreView=firstPerson
+   firstPerson=false
+   pitch=.09
+ }else if(!mode&&restoreView!==null){
+   firstPerson=restoreView;restoreView=null
+   pitch=firstPerson?-.06:.09
+ }
+ if(!mode)swingOffset=0
+ airUI=!!mode
+ const flying=mode==='flight'
+ $('hud').classList.toggle('flying',flying)
+ $('perspective').classList.toggle('active',!firstPerson)
+ $('flight').classList.toggle('active',flying)
+ $('web').classList.toggle('active',mode==='swing')
+ $('flight').title=flying?'自动降落 (G)':'高速飞行 (G)'
+ $('jump').title=flying?'按住上升':'跳跃'
+ $('jump').setAttribute('aria-label',$('jump').title)
+ $('boost').hidden=$('descend').hidden=!flying
+ $('airInfo').hidden=$('airKeys').hidden=!mode
+ $('groundKeys').hidden=!!mode
+ $('airInfo').firstElementChild.textContent=airLabels[mode]||''
+ $('airKeys').innerHTML=flying?'<kbd>空格</kbd> 上升 <kbd>C</kbd> 下降 <kbd>Shift</kbd> 加速 <kbd>G</kbd> 降落':
+   '<kbd>按住 E</kbd> 连荡 <kbd>松开</kbd> 抛出 <kbd>G</kbd> 飞行'
+ if(mode==='swing')tone(730,0,.13,.035)
+ if(flying){
+   if(!firstPerson)pitch=.32
+   tone(440,0,.22);tone(880,.1,.22)}
+}
+let airUI=false
+function prepare(){
+ if(aerial)setAerial(false)
+ if(riding)mount(false)
+ pos.y+=height;velocity=height=0
+}
+function flight(){
+ prepare()
+ air.fly()
+}
+function spin(on){
+ if(on)prepare()
+ air.web(on,yaw,pitch)
+}
+$('flight').onclick=flight
+function press(id,code){
+ const el=$(id)
+ let pointer=null
+ el.oncontextmenu=e=>e.preventDefault()
+ el.onpointerdown=e=>{
+   if(pointer!==null)return
+   pointer=e.pointerId;el.setPointerCapture(pointer)
+   el.classList.add('pressed');held.add(code)
+   if(id==='web')spin(true)
+ }
+ el.onlostpointercapture=el.onpointercancel=el.onpointerup=e=>{
+   if(pointer!==e.pointerId)return
+   pointer=null;held.delete(code);el.classList.remove('pressed')
+   if(id==='web'&&air.holding)spin(false)
+ }
+}
+press('web','TouchWeb');press('boost','TouchFast')
+press('descend','TouchDown');press('jump','TouchUp')
+addEventListener('keydown',e=>{
+ if(panel.open){
+  if(e.code==='KeyM'&&!$('campus').hidden)close()
+  return
+ }
+ if(!e.repeat&&e.code==='KeyL')$('light').click()
+ if(!playing)return
+ if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
+ if(e.repeat)return
+ held.add(e.code)
+ if(e.code==='KeyG')flight()
+ if(e.code==='KeyE')spin(true)
+ if(e.code==='KeyF')toggleFirst()
+ if(e.code==='KeyV')toggleAerial()
+ if(e.code==='KeyB')toggleBike()
+ if(e.code==='KeyM')showMap()
+ if(e.code==='Space')jump()
+ if(e.code==='Escape')aerial?setAerial(false):play(false)
+})
+addEventListener('keyup',e=>{
+ held.delete(e.code)
+ if(e.code==='KeyE'&&air.holding)spin(false)
+})
+addEventListener('blur',release)
+const world=$('world'),stick=$('stick')
+world.oncontextmenu=e=>{if(playing)e.preventDefault()}
+world.onpointerdown=e=>{
+ if(!playing)return
+ if(e.button===2)spin(true)
+ dragging={id:e.pointerId,x:e.clientX,y:e.clientY};world.setPointerCapture(e.pointerId)
+}
+world.onpointermove=e=>{
+ if(dragging?.id!==e.pointerId)return
+ yaw-=(e.clientX-dragging.x)*.005
+ if(!aerial)pitch=T.MathUtils.clamp(pitch+(e.clientY-dragging.y)*.004,-1.46,1.46)
+ dragging.x=e.clientX;dragging.y=e.clientY
+}
+world.onlostpointercapture=()=>{dragging=null;if(air.holding&&!held.has('KeyE')&&!held.has('TouchWeb'))spin(false)}
+world.onwheel=e=>{
+ if(aerial)altitude=T.MathUtils.clamp(altitude+e.deltaY*.16,85,280)
+ else if(playing&&firstPerson&&!riding)zoom=T.MathUtils.clamp(zoom+e.deltaY*.024,-25,12)
+ else if(playing)distance=T.MathUtils.clamp(distance+e.deltaY*.007,3.7,12)
+}
+stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);moveStick(e)}
+function moveStick(e){
+ const b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2
+ let r=Math.max(37,Math.hypot(x,y))
+ stickX=x/r;stickY=y/r
+ stick.firstElementChild.style.transform='translate('+stickX*36+'px,'+stickY*36+'px)'
+}
+stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))moveStick(e)}
+stick.onlostpointercapture=()=>{stickX=stickY=0;stick.firstElementChild.style.transform=''}
+const down=(a,b)=>Number(held.has(a)||held.has(b))
+function update(dt,t){
+ let step=0
+ if(playing&&!panel.open){
+  let x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stickX
+  let z=down('KeyS','ArrowDown')-down('KeyW','ArrowUp')+stickY
+  let len=Math.hypot(x,z)
+  if(air.mode){
+    const lift=down('Space','TouchUp')-down('KeyC','TouchDown')
+    const boost=!!down('ShiftLeft','ShiftRight')||held.has('TouchFast')
+    air.step(dt,{x,z,yaw,pitch,lift,boost})
+    player.root.rotation.y=yaw
+    swingOffset+=((air.mode==='swing'||air.mode==='coast'?.29:0)-swingOffset)*(1-Math.exp(-dt*6))
+    const labels=$('airInfo').children
+    labels[1].textContent=Math.round(air.v.length()*3.6)+' km/h'
+    labels[2].textContent=Math.max(0,Math.round(pos.y-groundHeight(pos.x,pos.z)))+' m'
+  }else{
+  if(len>.08){
+    // Metres per second along the surface. Weight uphill travel using
+    // the signed grade ahead, with a bounded response at a stair edge.
+    const ux=(x*Math.cos(yaw)+z*Math.sin(yaw))/len,uz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len
+    const x0=pos.x,z0=pos.z,y0=groundHeight(x0,z0)
+    const slope=T.MathUtils.clamp((groundHeight(x0+ux*.65,z0+uz*.65)-y0)/.65,-.35,.42)
+    const speed=riding?4.6:down('ShiftLeft','ShiftRight')?3.95:1.53
+    const pace=T.MathUtils.clamp(1-slope*(riding?2.3:1.42),.42,1.12)
+    const scale=dt*speed*pace*Math.min(1,len)/Math.hypot(1,slope)
+    const dx=ux*scale,dz=uz*scale
+    let dir=Math.atan2(-dx,-dz)-player.root.rotation.y
+    player.root.rotation.y+=Math.atan2(Math.sin(dir),Math.cos(dir))*Math.min(1,dt*16)
+    let slices=Math.ceil(Math.hypot(dx,dz)/.21)
+    for(let j=0;j<slices;j++){
+     const y=groundHeight(pos.x,pos.z)
+     if(clear(pos.x+dx/slices,pos.z)&&Math.abs(groundHeight(pos.x+dx/slices,pos.z)-y)<.34)pos.x+=dx/slices
+     if(clear(pos.x,pos.z+dz/slices)&&Math.abs(groundHeight(pos.x,pos.z+dz/slices)-y)<.34)pos.z+=dz/slices
+    }
+    step=Math.hypot(pos.x-x0,pos.z-z0,groundHeight(pos.x,pos.z)-y0)
+    walking+=step
+    if(!riding&&height===0&&walking>.736){tone(104,0,.093,.04);walking%=.736}
+  }
+  velocity-=dt*9.81
+  height=Math.max(0,height+velocity*dt)
+  if(!height)velocity=0
+  }
+ }
+ if(!air.mode)pos.y=.04+groundHeight(pos.x,pos.z)
+ let grade=0
+ if(riding){
+   const a=player.root.rotation.y,dx=.57*Math.sin(a),dz=.57*Math.cos(a)
+   const front=groundHeight(pos.x-dx,pos.z-dz),rear=groundHeight(pos.x+dx,pos.z+dz)
+   grade=T.MathUtils.clamp(Math.atan2(front-rear,1.14),-.4,.4)
+   pos.y+=T.MathUtils.clamp(.5*(front+rear)-pos.y+.04,-.055,.08)
+ }
+ player.animate(t,step,riding,height,grade,air)
+ discover(t)
+}
+requestAnimationFrame(frame)

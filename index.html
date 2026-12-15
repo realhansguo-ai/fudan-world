@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#9cdeff"><link rel="icon" href="data:,"><title>Fudan World · 复旦世界 · 邯郸校区</title>
+<meta name="description" content="Explore Fudan University’s Handan campus in Shanghai on foot, by bike or in flight. 在浏览器中漫游复旦大学邯郸校区。">
+<meta property="og:title" content="Fudan World · 复旦世界">
+<meta property="og:description" content="An unofficial 3D tour of Fudan University in Shanghai. Walk, cycle, fly or swing between buildings.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="world"></canvas>
+<div id="loading">正在走进校园…</div>
+<div id="haze"></div><header>
+<button class="glass" id="location" title="查看校园地图"><i data-icon="pin"></i><span id="place">邯郸校区</span><i data-icon="down"></i></button>
+<nav>
+<button class="glass" id="sound" aria-label="开启声音" title="开启声音"><i data-icon="mute"></i></button>
+<button class="glass" id="help" aria-label="操作指南" title="操作指南"><i data-icon="help"></i></button>
+<button id="light" class="glass" aria-label="切换光照" title="切换光照 (L)"><i data-icon="sun"></i></button>
+<button class="glass" id="full" aria-label="全屏" title="全屏"><i data-icon="expand"></i></button>
+</nav>
+</header>
+<main id="home">
+<div class="logo">
+<h1>Fudan World</h1>
+<p class="caption">复旦世界</p>
+</div>
+<div class="actions">
+<button class="primary" id="start"><i data-icon="play"></i>开始漫游 <span lang="en">Play</span></button>
+</div>
+<div class="depart">
+<button class="glass" id="prev" aria-label="上一个起点"><i data-icon="down"></i></button>
+<div><span>漫游起点</span><strong id="origin"></strong></div>
+<button class="glass" id="next" aria-label="下一个起点"><i data-icon="down"></i></button>
+</div>
+<button class="glass" id="custom"><i data-icon="shirt"></i>角色装扮</button>
+</main>
+<a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+<div id="hud" hidden>
+<button id="minimap" aria-label="展开校园地图"><canvas id="radar" width="284" height="284"></canvas></button>
+<button id="progress" class="glass"><i data-icon="flag"></i><span></span></button>
+<div class="keys glass" id="groundKeys"><kbd>WASD</kbd> 移动 <kbd>G</kbd> 飞行 <kbd>E</kbd> 蛛丝 <kbd>F</kbd> 视角 <kbd>M</kbd> 地图</div>
+<div id="airInfo" class="glass" hidden><strong></strong><span></span><span></span></div>
+<div id="airKeys" class="keys glass" hidden></div>
+<div id="stick"><div></div></div>
+<div id="gear">
+<button id="flight" class="glass" title="高速飞行 / 降落 (G)" aria-label="高速飞行或降落"><i data-icon="wing"></i></button>
+<button id="web" class="glass" title="按住荡蛛丝 (E / 鼠标右键)" aria-label="按住荡蛛丝"><i data-icon="web"></i></button>
+<button id="boost" class="glass" title="按住加速" aria-label="按住加速" hidden><i data-icon="boost"></i></button>
+<button id="descend" class="glass" title="按住下降" aria-label="按住下降" hidden><i data-icon="sink"></i></button>
+<button id="perspective" class="glass" title="切换人称 (F)" aria-label="切换人称"><i data-icon="eye"></i></button>
+<button id="fly" class="glass" title="俯瞰校园 (V)" aria-label="俯瞰校园"><i data-icon="fly"></i></button>
+<button id="map" class="glass" title="校园地图" aria-label="校园地图"><i data-icon="map"></i></button>
+<button id="bike" class="glass" title="骑车" aria-label="骑车"><i data-icon="bike"></i></button>
+<button id="jump" class="glass" title="跳跃" aria-label="跳跃"><i data-icon="up"></i></button>
+<button id="back" class="glass" title="回到首页" aria-label="回到首页"><i data-icon="home"></i></button>
+</div>
+</div>
+<div id="toast" role="status"></div>
+<dialog id="panel">
+<button class="close" aria-label="关闭"><i data-icon="close"></i></button>
+<section id="instructions">
+<h2>操作指南</h2>
+<ul>
+<li>移动方向 <span>W A S D / 方向键</span></li><li>旋转视角 · 缩放 <span>拖动 · 滚轮</span></li>
+<li>奔跑 · 跳跃 <span>Shift · 空格</span></li><li>骑车或下车 <span>B</span></li>
+<li>高速飞行 · 自动降落 <span>G</span></li>
+<li>上升 · 下降 · 加速 <span>空格 · C · Shift</span></li>
+<li>按住荡蛛丝 · 松开抛出 <span>E 或鼠标右键</span></li>
+<li>光照切换 <span>L</span></li><li>打开校园地图 · 俯瞰校园 <span>M · V</span></li><li>切换第一、第三人称 <span>F</span></li><li>返回首页 <span>Esc</span></li></ul>
+<p>飞行时松开方向键可悬停。面向楼沿或树冠，按住蛛丝键连续摆荡，松开后再按可换挂点。空中按 G 可切换到飞行。</p>
+<p>触屏用左侧摇杆移动，滑动屏幕转向。点纸飞机起飞或降落，长按蛛网摆荡。飞行中按住上下箭头升降，双右箭头加速。</p>
+<small>独立制作的单人漫游游戏，底图来自 OpenStreetMap。未标注的楼高、外观、绿化及部分连接路为示意。</small>
+</section>
+<section id="closet">
+<h2>角色装扮</h2><div id="options"></div>
+<button class="primary" id="save">完成装扮</button>
+</section>
+<section id="campus">
+<div class="mapmenu"><h2>邯郸校区</h2><p id="mapHint"></p>
+<div class="maptools"><button id="closer" aria-label="放大">＋</button><button id="farther" aria-label="缩小">−</button><button id="all">全校</button><button id="recenter">我的位置</button></div>
+<div id="routes" role="group" aria-label="快速前往"><button>地标</button><button>教学楼</button><button>宿舍</button><button>南区</button><button>北区</button><button>园景</button><button>街景</button><button>东区</button><button>文体</button></div>
+<select id="directory" aria-label="按建筑前往"></select>
+<div id="spots"></div><small id="mapKey">金色标记为待打卡地标，绿色为已完成。校区间的连接路仅供游戏通行。</small></div>
+<canvas id="plan" width="980" height="908"></canvas>
+</section>
+</dialog>
+<script type="module" src="game.js"></script>
+</body></html>

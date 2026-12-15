@@ -1,2 +1,56 @@
-# fudan-world
-Explore Fudan University’s Handan campus in Shanghai on foot, by bike, or from the air. An unofficial browser game built with Three.js. 复旦世界 · 邯郸校区
+# Fudan World · 复旦世界
+
+[**Play in your browser · 在线漫游**](https://realhansguo-ai.github.io/fudan-world/) · [Download the offline game · 离线版](https://github.com/realhansguo-ai/fudan-world/raw/refs/heads/main/Fudan%20World.html) · [Campus gallery · 校园截图](gis/views/handan-revised.jpg)
+
+Explore Fudan University’s Handan campus in Shanghai, China. Start on the lawn below Guanghua Tower, ride a bike past the lecture halls, or fly south to find the open-air pool on a rooftop. Look for the coffee window at Jingshi Bookstore on Guonian Road.
+
+在光华楼前的草坪出发，沿光华大道骑行，去三教中庭找全家，或在夕阳下飞越正大体育馆。打开地图可以前往本部、东区、南区、北区及邯郸路南侧的 364 个地点。
+
+[![Flying above Zhengda Gymnasium at sunset · 夕照中的正大体育馆](gis/views/handan-flight.jpg)](https://realhansguo-ai.github.io/fudan-world/)
+
+## Quick start · 玩法
+
+Open the game in a WebGL 2 browser and select **开始漫游 Play**. The menus and place names are in Chinese. Press **M** to pick a destination from the map or click the location in the upper left. On touchscreens, use the left stick to move and drag to look around.
+
+| Action · 操作 | Controls · 键鼠 |
+| --- | --- |
+| Move and look · 移动和转向 | WASD / arrow keys, drag the view |
+| Run and jump · 奔跑和跳跃 | Shift, Space |
+| Ride a bike · 骑车 | B |
+| Fly or land · 飞行或降落 | G |
+| Climb, descend, boost · 上升、下降、加速 | Space, C, Shift |
+| Swing from a building or tree · 摆荡 | Hold E or the right mouse button, release to glide |
+| Change camera or see the campus from above · 切换视角、俯瞰 | F, V |
+| Map and lighting · 地图和光照 | M, L |
+
+## Run locally · 本地运行
+
+Download `Fudan World.html` and open it directly, or run the source with Node.js 22+.
+
+```sh
+node server.mjs
+```
+
+Visit [localhost:5190](http://127.0.0.1:5190/). Three.js is included. No package installation or API key is needed. Run `node pack.mjs` after editing the source to refresh the single-file build.
+
+## Map and accuracy · 地图与精度
+
+The world uses a local coordinate system in metres. Its 369 building outlines include 368 from the campus dataset and one hand-drawn bookstore. Six parts of Guanghua Tower share one destination. This independent recreation focuses on outdoor exploration. Building heights, façades, landscaping and some paths are approximate. It is not an official campus map or a navigation service.
+
+[建模与校对记录](gis/site-corrections.md) · [建筑索引](gis/world-buildings.csv) · [南北区宿舍](gis/precincts.md) · [数据来源](gis/README.md)
+
+```sh
+node gis/check-world.mjs
+node gis/check-precincts.mjs
+node gis/check-buildings.mjs
+node gis/check-avenues.mjs
+node gis/check-relief.mjs
+```
+
+## Credits · 鸣谢
+
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [campus data](gis/handan.geojson), [surroundings](gis/context.geojson) and derived map database are distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+- Rendering uses [Three.js](https://threejs.org/) and RoundedBoxGeometry under the [MIT license](vendor/three.LICENSE).
+- Inspired by [Stanford Simulator](https://stanfordsimulator.com/world/), [Harvard Simulator](https://dev1niscool.github.io/harvard-simulator/) and [FudanCampus](https://github.com/bennix/FudanCampus). The [reference notes](gis/handan-world.md) link to photos and project records.
+
+An independent project by [realhansguo-ai](https://github.com/realhansguo-ai). Not affiliated with Fudan University or Stanford University.
