@@ -44,7 +44,7 @@
 <div id="hud" hidden>
 <button id="minimap" aria-label="展开校园地图"><canvas id="radar" width="284" height="284"></canvas></button>
 <button id="progress" class="glass"><i data-icon="flag"></i><span></span></button>
-<div class="keys glass" id="groundKeys"><kbd>WASD</kbd> 移动 <kbd>G</kbd> 飞行 <kbd>左/右键</kbd> 蛛丝 <kbd>F</kbd> 视角 <kbd>M</kbd> 地图</div>
+<div class="keys glass" id="groundKeys"><kbd>WASD</kbd> 移动 <kbd>B</kbd>/<kbd>N</kbd> 骑车 <kbd>G</kbd> 飞行 <kbd>左/右键</kbd> 蛛丝 <kbd>F</kbd> 视角 <kbd>M</kbd> 地图</div>
 <div id="airInfo" class="glass" hidden><strong></strong><span></span><span></span></div>
 <div id="airKeys" class="keys glass" hidden></div>
 <div id="stick"><div></div></div>
@@ -56,7 +56,8 @@
 <button id="perspective" class="glass" title="切换人称 (F)" aria-label="切换人称"><i data-icon="eye"></i></button>
 <button id="fly" class="glass" title="俯瞰校园 (V)" aria-label="俯瞰校园"><i data-icon="fly"></i></button>
 <button id="map" class="glass" title="校园地图" aria-label="校园地图"><i data-icon="map"></i></button>
-<button id="bike" class="glass" title="骑车" aria-label="骑车"><i data-icon="bike"></i></button>
+<button id="bike" class="glass" title="骑单车 (B)" aria-label="骑单车 (B)"><i data-icon="bike"></i></button>
+<button id="ebike" class="glass" title="骑电动车 (N)" aria-label="骑电动车 (N)"><i data-icon="scooter"></i></button>
 <button id="jump" class="glass" title="跳跃" aria-label="跳跃"><i data-icon="up"></i></button>
 <button id="back" class="glass" title="回到首页" aria-label="回到首页"><i data-icon="home"></i></button>
 </div>
@@ -68,12 +69,12 @@
 <h2>操作指南</h2>
 <ul>
 <li>移动方向 <span>W A S D / 方向键</span></li><li>旋转视角 · 缩放 <span>点击画面后移动鼠标 · 滚轮</span></li>
-<li>奔跑 · 跳跃 <span>Shift · 空格</span></li><li>骑车或下车 <span>B</span></li>
+<li>奔跑 · 跳跃 <span>Shift · 空格</span></li><li>骑单车 · 骑电动车（Shift 加速） <span>B · N</span></li>
 <li>高速飞行 · 自动降落 <span>G</span></li>
-<li>上升 · 下降 · 加速 <span>空格 · C · Shift</span></li>
+<li>上升 · 下降 · 加速 <span>空格 · C · Shift</span></li><li>飞行中低头前进俯冲 · 抬头前进爬升 <span>W + 鼠标</span></li>
 <li>左手蛛丝 · 右手蛛丝 <span>按住鼠标左键 · 右键（或 Q · E）</span></li><li>双手双丝 · 松开一侧 · 全部松开 <span>同时按住 · 放开一键 · 都放开抛出</span></li>
 <li>光照切换 · 设置 <span>L · O</span></li><li>打开校园地图 · 俯瞰校园 <span>M · V</span></li><li>切换第一、第三人称 <span>F</span></li><li>返回首页 <span>Esc</span></li></ul>
-<p>点击画面锁定鼠标，按 Esc 解锁。左手蛛丝挂向左前方，右手挂向右前方；两手同时挂住时收丝更快、速度更高。松开一侧只放掉那根丝，两侧都松开就被抛出滑翔。飞行时松开方向键可悬停，空中按 G 可切换到飞行。</p>
+<p>点击画面锁定鼠标，按 Esc 解锁。左手蛛丝挂向左前方，右手挂向右前方；两手同时挂住时收丝更快、速度更高。松开一侧只放掉那根丝，两侧都松开就被抛出滑翔。飞行时松开方向键可悬停，降到空地上会自动落地，空中按 G 可切换到飞行。</p>
 <p>触屏用左侧摇杆移动，滑动屏幕转向。点纸飞机起飞或降落，长按蛛网摆荡。飞行中按住上下箭头升降，双右箭头加速。</p>
 <small>独立制作的单人漫游游戏，底图来自 OpenStreetMap。未标注的楼高、外观、绿化及部分连接路为示意。</small>
 <p class="contact" hidden></p>

@@ -16,9 +16,9 @@ Open the game in a WebGL 2 browser and select **开始漫游 Play**. The menus a
 | --- | --- |
 | Move and look · 移动和转向 | WASD / arrow keys. Click the view to lock the mouse, then move it to look (Esc unlocks) |
 | Run and jump · 奔跑和跳跃 | Shift, Space |
-| Ride a bike · 骑车 | B |
+| Ride a bike or an e-bike · 骑单车、电动车 | B, N (Shift for full speed on the e-bike) |
 | Fly or land · 飞行或降落 | G |
-| Climb, descend, boost · 上升、下降、加速 | Space, C, Shift |
+| Climb, descend, boost · 上升、下降、加速 | Space, C, Shift. Hold W and look down to dive or up to climb; descending onto open ground lands |
 | Swing from a building or tree · 摆荡 | Hold the left mouse button (or Q) for a left-hand web, the right button (or E) for a right-hand web, both for two webs. Releasing one drops that web; releasing both flings you into a glide |
 | Change camera or see the campus from above · 切换视角、俯瞰 | F, V |
 | Map and lighting · 地图和光照 | M, L |

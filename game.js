@@ -29,6 +29,7 @@ const icons={
  home:'<path d="M3 11l9-8 9 8v10h-7v-7h-4v7H3Z"/>',
  map:'<path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/>',
  bike:'<circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="m5 16 4-7h7l-5 7H5m6 0L8 6H6m13 10L15 4h3"/>',
+ scooter:'<circle cx="5.5" cy="17.5" r="2.8"/><circle cx="18.5" cy="17.5" r="2.8"/><path d="M8.3 17.5h6.4l1.6-9.5M14 4h3.5M16.6 6.2 18.5 17.5M4 13h6.5l1.5 4.5M13 5l-1 3"/><path d="M15.5 13.5 20 9" stroke-width="1.6"/>',
  flag:'<path d="M5 22V4q3-2 7 0t8 0v10q-4 2-8 0t-7 0"/>',
  gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.6"/>'
 }
@@ -325,19 +326,23 @@ $('custom').onclick=()=>{
  dressing=true;draft=[...outfit];swatches();player.root.rotation.y=pi-.39;popup('closet')
 }
 $('save').onclick=()=>{outfit=draft;save('outfit',outfit);close();firstPerson=false;$('perspective').classList.add('active')}
+// riding is false, 'bike' or 'ebike'.
 function mount(state){
- riding=state
- $('bike').classList.toggle('active',state)
- $('bike').title=state?'下车':'骑车'
- $('bike').setAttribute('aria-label',$('bike').title)
- $('jump').hidden=state
+ riding=state||false
+ for(const [id,kind,on,off] of [['bike','bike','下车','骑单车 (B)'],['ebike','ebike','下车','骑电动车 (N)']]){
+   $(id).classList.toggle('active',riding===kind)
+   $(id).title=riding===kind?on:off
+   $(id).setAttribute('aria-label',$(id).title)
+ }
+ $('jump').hidden=!!riding
 }
-function toggleBike(){
+function toggleBike(kind='bike'){
  if(air.mode||height>0)return
- mount(!riding)
+ mount(riding===kind?false:kind)
  pitch=riding?.09:firstPerson?-.06:.09
- tone(980);tone(1360,.08)
- notice(riding?'已骑上单车 · 按 B 或点单车图标下车':'已切换为步行')
+ if(riding==='ebike'){tone(520);tone(780,.07);tone(1170,.14)}
+ else tone(980),tone(1360,.08)
+ notice(riding==='ebike'?'已骑上电动车 · Shift 加速 · 按 N 下车':riding?'已骑上单车 · 按 B 或点单车图标下车':'已切换为步行')
 }
 function jump(){
  if(!air.mode&&height===0&&!riding){velocity=3.28;tone(410,0,.18)}
@@ -360,7 +365,8 @@ function play(on){
 }
 $('start').onclick=()=>play(true)
 $('back').onclick=()=>play(false)
-$('bike').onclick=toggleBike
+$('bike').onclick=()=>toggleBike('bike')
+$('ebike').onclick=()=>toggleBike('ebike')
 $('jump').onclick=jump
 const found=new Set(load('visited',[]))
 const medals=stops.map(([,x,z])=>{
@@ -456,7 +462,7 @@ function airStatus(mode){
  $('airInfo').hidden=$('airKeys').hidden=!mode
  $('groundKeys').hidden=!!mode
  $('airInfo').firstElementChild.textContent=airLabels[mode]||''
- $('airKeys').innerHTML=flying?'<kbd>空格</kbd> 上升 <kbd>C</kbd> 下降 <kbd>Shift</kbd> 加速 <kbd>G</kbd> 降落':
+ $('airKeys').innerHTML=flying?'<kbd>W</kbd> 朝视线方向飞 <kbd>空格</kbd>/<kbd>C</kbd> 升降 <kbd>Shift</kbd> 加速 <kbd>G</kbd> 自动降落':
    '<kbd>左键</kbd> 左手 <kbd>右键</kbd> 右手 <kbd>同时按</kbd> 双丝 <kbd>全松</kbd> 抛出'
  if(mode==='swing')tone(730,0,.13,.035)
  if(flying){
@@ -520,7 +526,8 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyQ')grip('left','KeyQ',true)
  if(e.code==='KeyF')toggleFirst()
  if(e.code==='KeyV')toggleAerial()
- if(e.code==='KeyB')toggleBike()
+ if(e.code==='KeyB')toggleBike('bike')
+ if(e.code==='KeyN')toggleBike('ebike')
  if(e.code==='KeyM')showMap()
  if(e.code==='Space')jump()
  if(e.code==='Escape'&&performance.now()-unlockedAt>250)aerial?setAerial(false):play(false)
@@ -599,7 +606,8 @@ function update(dt,t){
   if(air.mode){
     const lift=down('Space','TouchUp')-down('KeyC','TouchDown')
     const boost=!!down('ShiftLeft','ShiftRight')||held.has('TouchFast')
-    air.step(dt,{x,z,yaw,pitch,lift,boost})
+    // The chase camera looks slightly down in level flight.
+    air.step(dt,{x,z,yaw,pitch,lift,boost,level:firstPerson?0:.3})
     player.root.rotation.y=yaw
     swingOffset+=((air.mode==='swing'||air.mode==='coast'?.29:0)-swingOffset)*(1-Math.exp(-dt*6))
     const labels=$('airInfo').children
@@ -612,8 +620,11 @@ function update(dt,t){
     const ux=(x*Math.cos(yaw)+z*Math.sin(yaw))/len,uz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len
     const x0=pos.x,z0=pos.z,y0=groundHeight(x0,z0)
     const slope=T.MathUtils.clamp((groundHeight(x0+ux*.65,z0+uz*.65)-y0)/.65,-.35,.42)
-    const speed=riding?4.6:down('ShiftLeft','ShiftRight')?3.95:1.53
-    const pace=T.MathUtils.clamp(1-slope*(riding?2.3:1.42),.42,1.12)
+    // Metres per second: e-bike 9.5 (13.5 with Shift, about 49 km/h),
+    // bicycle 4.6, running 3.95, walking 1.53. Motors barely slow uphill.
+    const fast=down('ShiftLeft','ShiftRight')
+    const speed=riding==='ebike'?(fast?13.5:9.5):riding?4.6:fast?3.95:1.53
+    const pace=T.MathUtils.clamp(1-slope*(riding==='ebike'?.9:riding?2.3:1.42),.42,1.12)
     const scale=dt*speed*pace*Math.min(1,len)/Math.hypot(1,slope)
     const dx=ux*scale,dz=uz*scale
     let dir=Math.atan2(-dx,-dz)-player.root.rotation.y

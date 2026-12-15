@@ -169,7 +169,7 @@ export function movement(p,signal=()=>{}){
  function release(){
    for(const name of ['left','right'])if(hands[name].holding)web(name,false)
  }
- function step(dt,{x,z,yaw,pitch,lift,boost}){
+ function step(dt,{x,z,yaw,pitch,lift,boost,level=.3}){
    if(!mode)return
    const n=Math.max(1,Math.ceil(dt*120)),h=dt/n
    const sin=Math.sin(yaw),cos=Math.cos(yaw),scale=1/Math.max(1,Math.hypot(x,z))
@@ -183,8 +183,13 @@ export function movement(p,signal=()=>{}){
      if(mode==='flight'){
        if(lift||p.y>=takeoff-.3)takeoff=0
        const speed=boost?90:39
-       v.x=lerp(v.x,dx*speed,5,h);v.z=lerp(v.z,dz*speed,5,h)
-       v.y=lerp(v.y,takeoff?clamp((takeoff-p.y)*3,0,28):lift*(boost?58:25),7,h)
+       // Flying forward follows the view: look below the level camera to
+       // dive, above it to climb. A small dead zone keeps level flight easy.
+       const aim=pitch-level,tilt=Math.abs(aim)<.1?0:clamp((aim-Math.sign(aim)*.1)*1.5,-1.15,1.15)
+       const ahead=clamp(-z,0,1)*scale,glide=Math.cos(tilt*ahead)
+       v.x=lerp(v.x,dx*speed*glide,5,h);v.z=lerp(v.z,dz*speed*glide,5,h)
+       const climb=lift*(boost?58:25)-Math.sin(tilt)*ahead*speed
+       v.y=lerp(v.y,takeoff&&!lift?clamp((takeoff-p.y)*3,0,28):climb,7,h)
        if(exitGate){
          if(gate(p.x,p.z)){v.x=0;v.z=exitGate*9}
          else exitGate=0
@@ -264,6 +269,10 @@ export function movement(p,signal=()=>{}){
      }
      const floor=groundHeight(p.x,p.z)+.04
      if(mode==='flight'){
+       // Descending onto open ground ends the flight; elsewhere hover.
+       if(p.y<floor+.5&&v.y<-1.5&&!takeoff&&canLand(p.x,p.z)){
+         p.y=floor;reset();break
+       }
        if(p.y<floor+.5){p.y=floor+.5;v.y=Math.max(0,v.y)}
      }else if(mode!=='landing'||v.y<0){
        if(p.y<=floor||mode!=='landing'&&top&&p.y<=top+.18){

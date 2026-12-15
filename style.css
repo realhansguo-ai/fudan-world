@@ -140,7 +140,7 @@ dialog:has(#campus:not([hidden])){width:min(92vw,920px,calc(88vh + 270px));max-w
 @media(max-width:960px),(pointer:coarse){
  #gear{gap:9px}
  #boost,#descend{display:flex}
- #hud.flying #bike{display:none}
+ #hud.flying #bike,#hud.flying #ebike{display:none}
  #hud.flying #jump{grid-column:1;grid-row:2}
  #hud.flying #descend{grid-column:2;grid-row:2}
  #hud.flying #boost{grid-column:1;grid-row:3}
