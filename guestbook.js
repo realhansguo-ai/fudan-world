@@ -1,36 +1,10 @@
-import * as T from './vendor/three.module.min.js'
+import {gateBoards,noticeboard} from './noticeboard.js'
 import {estimatedPlayers} from './visitor-count.js'
 
 const api='https://fudan-world-visitors.brain-plus.workers.dev/api/'
 const $=id=>document.getElementById(id)
 const dayAt=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10)
 const key='fudan.visitor.v1'
-
-function sign(scene,x,y,z){
- const c=document.createElement('canvas')
- c.width=768;c.height=360
- const ctx=c.getContext('2d')
- ctx.fillStyle='#822b34';ctx.fillRect(0,0,768,360)
- ctx.strokeStyle='#efcca0';ctx.lineWidth=5;ctx.strokeRect(15,15,738,330)
- ctx.fillStyle='#fff6de';ctx.textAlign='center'
- ctx.font='bold 106px "Songti SC",serif';ctx.fillText('访 客 签 到',384,175)
- ctx.font='48px Georgia,serif';ctx.fillText('FUDAN  WORLD',384,265)
- const map=new T.CanvasTexture(c)
- map.colorSpace=T.SRGBColorSpace
- const board=new T.Group()
- const face=new T.Mesh(new T.PlaneGeometry(1.95,.92),new T.MeshBasicMaterial({map}))
- const wood=new T.MeshStandardMaterial({color:0x653e2e})
- const frame=new T.Mesh(new T.BoxGeometry(2,.97,.1),wood)
- face.position.set(0,1.46,.056);frame.position.y=1.46
- board.add(face,frame)
- for(const side of [-1,1]){
-  const post=new T.Mesh(new T.BoxGeometry(.09,1.34,.09),wood)
-  post.position.set(side*.74,.65,0);board.add(post)
- }
- board.position.set(x,y,z);board.rotation.y=-.16;board.scale.set(.7,.83,.7)
- scene.add(board)
- return board
-}
 
 function postcard({number,day}){
  const c=$('postcard'),g=c.getContext('2d')
@@ -63,11 +37,14 @@ function postcard({number,day}){
  $('downloadStamp').download='复旦世界-'+number+'.png'
 }
 
-export function guestbook({scene,gate,groundHeight,popup,close,go}){
+export function guestbook({scene,camera,gate,groundHeight,popup,close,go}){
  // The downloadable copy, local development and other hosts never report to production.
  if(location.origin!=='https://realhansguo-ai.github.io'||!['/fudan-world/','/fudan-world/index.html'].includes(location.pathname)||!crypto.randomUUID)return null
  const [,x,z]=gate
- const board=sign(scene,x+1.31,groundHeight(x+1.31,z-1.5),z-1.5)
+ const showBoard=noticeboard(api,popup,close)
+ let atGate=false,canSign=false
+ const hitBoard=gateBoards(scene,camera,gate,groundHeight,()=>open(atGate),showBoard)
+ $('boardButton').onclick=showBoard
  const button=$('guestButton'),counter=$('guestTotal'),action=$('guestAction'),status=$('guestStatus')
  let id,stamp,enabled=true,near=false,busy=false,played=0
  try{
@@ -96,21 +73,21 @@ export function guestbook({scene,gate,groundHeight,popup,close,go}){
   $('postcard').hidden=$('downloadStamp').hidden=!stamp
   action.hidden=!!stamp
   action.disabled=busy
-  action.textContent=busy?'正在签到…':near?'签到并领取编号':'前往复旦正门'
+  action.textContent=busy?'正在签到…':canSign?'签到并领取编号':'前往复旦正门'
   status.textContent=stamp?'你是第 '+stamp.number.toLocaleString()+' 位在正门签到的访客。':
-   near?'已到复旦正门。签到后，这个浏览器会保留你的专属编号。':'到复旦正门的金色标记旁，领取一张有专属编号的纪念卡。'
+   canSign?'已到复旦正门。签到后，这个浏览器会保留你的专属编号。':'面向复旦正门，左侧签到领纪念卡，右侧告示板可以看公告、贴便签。'
   if(stamp){postcard(stamp);button.textContent='纪念卡 · R'}
  }
- function open(){render();popup('guestPanel')}
+ function open(allow=near){canSign=allow;render();popup('guestPanel')}
  if(stamp)button.textContent='纪念卡 · R'
- button.onclick=counter.onclick=open
+ button.onclick=counter.onclick=()=>open()
  $('guestDone').onclick=close
  $('guestOpt').onchange=e=>{
   enabled=e.target.checked
   try{localStorage.setItem(key+'.off',enabled?'no':'yes')}catch{}
  }
  action.onclick=async()=>{
-  if(!near){go();return}
+  if(!canSign){go();return}
   if(busy||stamp)return
   busy=true;render()
   try{
@@ -129,12 +106,14 @@ export function guestbook({scene,gate,groundHeight,popup,close,go}){
  document.addEventListener('visibilitychange',()=>{previous=0;lastInput=-Infinity})
  return {
   input,
-  home(){previous=0;lastInput=-Infinity;near=false;refresh()},
-  openNear(){if(near)open()},
+  home(){previous=0;lastInput=-Infinity;near=atGate=false;$('gateActions').hidden=true;refresh()},
+  openNear(board){if(near)board?showBoard():open()},
+  hit(event,preview){return hitBoard(event,atGate||preview)},
   tick(pos,ground,running,moving){
-   board.visible=!$('hud').hidden
-   const inRange=ground&&Math.hypot(pos.x-x,pos.z-z)<5.8
-   if(near!==inRange){near=inRange;button.hidden=!near}
+   const d=Math.hypot(pos.x-x,pos.z-z)
+   atGate=ground&&d<22
+   const inRange=ground&&(d<12||d<19.5&&pos.z>z&&Math.abs(pos.x-x)<7)
+   if(near!==inRange){near=inRange;$('gateActions').hidden=!near}
    const now=performance.now(),elapsed=previous?now-previous:0
    previous=now
    if(!running||document.hidden||!enabled){lastInput=-Infinity;return}

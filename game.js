@@ -387,7 +387,7 @@ $('bike').onclick=()=>toggleBike('bike')
 $('ebike').onclick=()=>toggleBike('ebike')
 $('jump').onclick=jump
 const gate=stops.findIndex(([name])=>name==='复旦正门')
-const guests=guestbook({scene,gate:stops[gate],groundHeight,popup,close,go:()=>travel(gate)})
+const guests=guestbook({scene,camera,gate:stops[gate],groundHeight,popup,close,go:()=>travel(gate)})
 const found=new Set(load('visited',[]))
 const medals=stops.map(([,x,z])=>{
  const star=new T.Group()
@@ -428,9 +428,9 @@ function travel(i){
  const [name,x,z,,angle]=stops[i]
  pitch=firstPerson?([-.32,-.469,-.139,-.17,-.072,-.145,-.164,-.275,-.143][i]??-.1):.065
  yaw=player.root.rotation.y=angle
- const offset=i===5?10.4:i===7?10.6:i===2||i===3?12.4:5.4
+ const offset=i===gate&&guests?(portrait()?16.8:10.8):i===5?10.4:i===7?10.6:i===2||i===3?12.4:5.4
  pos.set(x+offset*Math.sin(yaw),.04,z+offset*Math.cos(yaw))
- notice(name+(i===gate&&guests?' · 可在访客簿签到':found.has(i)?' · 已打卡':' · 走近金色标记打卡'))
+ notice(name+(i===gate&&guests?' · 左边签到，右边贴便签':found.has(i)?' · 已打卡':' · 走近金色标记打卡'))
 }
 function showMap(){
  mapView(pos,yaw,found,travel,([x,z],name,angle,tilt)=>{
@@ -543,7 +543,7 @@ addEventListener('keydown',e=>{
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
  if(e.repeat)return
  held.add(e.code)
- if(e.code==='KeyR'){guests?.openNear();return}
+ if(e.code==='KeyR'||e.code==='KeyT'){guests?.openNear(e.code==='KeyT');return}
  if(['KeyB','KeyN','KeyG','Space','KeyQ','KeyE','KeyF','KeyV'].includes(e.code))guests?.input()
  if(e.code==='KeyG')flight()
  if(e.code==='KeyE')grip('right','KeyE',true)
@@ -583,7 +583,7 @@ function syncMouse(buttons){
  if(changed&2)grip('right','mouse',!!(buttons&2))
 }
 world.addEventListener('mousedown',e=>{
- if(!playing)return
+ if(!playing||panel.open)return
  if(lockable&&!locked()){
    const request=world.requestPointerLock()
    request?.catch?.(()=>{lockable=false})
@@ -598,6 +598,7 @@ let unlockedAt=-1e9
 document.addEventListener('pointerlockchange',()=>{if(!locked()){syncMouse(0);unlockedAt=performance.now()}})
 document.addEventListener('pointerlockerror',()=>{lockable=false})
 world.onpointerdown=e=>{
+ if(!aerial&&!dressing&&guests?.hit(e,!playing&&origin===0)){e.preventDefault();return}
  if(!playing||e.pointerType==='mouse'&&lockable)return
  dragging={id:e.pointerId,x:e.clientX,y:e.clientY};world.setPointerCapture(e.pointerId)
 }

@@ -1,4 +1,5 @@
 import {dashboard} from './dashboard.mjs'
+import {readBoard,postNote,editBoard} from './board.mjs'
 import {estimatedPlayers} from '../visitor-count.js'
 
 const dayAt = ms => new Date(ms+8*3600000).toISOString().slice(0,10)
@@ -8,9 +9,9 @@ const hash = async value => {
 }
 const total = 'SELECT played FROM totals WHERE id=1'
 // Some clients stream requests without Content-Length. Bound the actual bytes.
-async function readId(req){
+async function readJSON(req,limit){
   if(!req.body)return null
-  const reader=req.body.getReader(),bytes=new Uint8Array(100)
+  const reader=req.body.getReader(),bytes=new Uint8Array(limit)
   let size=0
   while(true){
     const {done,value}=await reader.read()
@@ -58,7 +59,7 @@ export default {
         'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'"
       }})
     }
-    const admin=path==='/api/admin'
+    const admin=path==='/api/admin'||path==='/api/admin/board'
     if(origin&&origin!==url.origin){
       if(admin||origin!==env.GAME_ORIGIN)return error(403)
       headers['Access-Control-Allow-Origin']=origin
@@ -70,18 +71,34 @@ export default {
     try {
       const db=env.DB,now=Date.now(),day=dayAt(now)
       if(path==='/api/total'&&req.method==='GET')return json(await db.prepare(total).first())
-      if(!admin&&path!=='/api/play'&&path!=='/api/stamp')return error(404)
-      const key=(admin?'admin:':'game:')+(req.headers.get('CF-Connecting-IP')||'local')
+      if(!admin&&!['/api/play','/api/stamp','/api/board','/api/notes'].includes(path))return error(404)
+      const key=(admin?'admin:':path+':')+(req.headers.get('CF-Connecting-IP')||'local')
       if(!(await env.LIMIT.limit({key})).success)return error(429)
+      if(path==='/api/board'){
+        if(req.method!=='GET')return error(405)
+        const before=Number(url.searchParams.get('before')??Number.MAX_SAFE_INTEGER)
+        if(!Number.isSafeInteger(before)||before<1)return error(400)
+        return json(await readBoard(db,before))
+      }
       if(admin){
-        if(req.method!=='GET'||!env.ADMIN_KEY||req.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)return error(401)
+        if(!env.ADMIN_KEY||req.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)return error(401)
+        if(path==='/api/admin/board'){
+          if(req.method!=='POST'||req.headers.get('Content-Type')!=='application/json')return error(405)
+          return await editBoard(db,await readJSON(req,4096),day)?json({ok:true}):error(400)
+        }
+        if(req.method!=='GET')return error(405)
         return json(await summary(db,now))
       }
       if(req.method!=='POST')return error(405)
       if(!origin||req.headers.get('Content-Type')!=='application/json')return error(403)
-      if(Number(req.headers.get('Content-Length'))>100)return error(413)
-      const id=await readId(req)
+      const note=path==='/api/notes',limit=note?768:100
+      if(Number(req.headers.get('Content-Length'))>limit)return error(413)
+      const data=await readJSON(req,limit),id=note?data?.id:data
       if(typeof id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id))return error(400)
+      if(note){
+        const result=await postNote(db,data,await hash('board:'+id),day,now)
+        return json(result,result.error??200)
+      }
       const visitor=await hash(id)
       if(path==='/api/play'){
         const results=await db.batch([

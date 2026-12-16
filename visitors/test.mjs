@@ -8,11 +8,13 @@ const origin='https://game.example'
 function fixture(){
  const db=new DatabaseSync(':memory:')
  db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'))
+ db.exec(readFileSync(new URL('./board.sql',import.meta.url),'utf8'))
  function query(sql,args=[]){
   const statement=db.prepare(sql)
   return {
    bind:(...values)=>query(sql,values),
    first:()=>statement.get(...args),
+   run:()=>statement.run(...args),
    all:()=>({results:statement.all(...args)})
   }
  }
@@ -79,4 +81,48 @@ test('midnight in Shanghai separates daily players while keeping their first sta
  const report=await admin()
  assert.equal(report.played,1)
  assert.deepEqual(report.days[0],{day:'2026-12-16',active:1,first:0,checks:0})
+})
+test('public board is anonymous, retry-safe and separate from statistics',async t=>{
+ const {call,admin}=fixture()
+ const data={id:crypto.randomUUID(),body:'  路过三教，还是很想念这里。  ',color:'mint'}
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-16T04:00:00Z')})
+ assert.deepEqual(await (await call('board')).json(),{announcement:null,notes:[],next:null})
+ assert.equal((await call('notes',{...data,body:'  '})).status,400)
+ assert.equal((await call('notes',{...data,body:'长'.repeat(81)})).status,400)
+ assert.equal((await call('notes',{...data,body:'https://example.com'})).status,422)
+ assert.equal((await call('notes',{...data,color:'wrong'})).status,400)
+ assert.equal((await call('notes',data,{origin:'https://other.example'})).status,403)
+ for(let i=0;i<2;i++)assert.deepEqual(await (await call('notes',data)).json(),{id:1})
+ const {notes}=await (await call('board')).json()
+ assert.deepEqual(notes,[{id:1,body:data.body.trim(),day:'2026-12-16',color:'mint'}])
+ assert.equal((await call('notes',{...data,body:'太快了'})).status,429)
+ for(const body of ['第二张','第三张','第四张']){
+  t.mock.timers.tick(61000)
+  assert.equal((await call('notes',{...data,body})).status,body==='第四张'?429:200)
+ }
+ t.mock.timers.tick(86400000)
+ assert.equal((await call('notes',data)).status,200)
+ assert.equal((await admin()).played,0)
+ assert.equal((await admin()).stamps,0)
+})
+test('only the administrator can publish announcements or remove notes',async()=>{
+ const {call}=fixture()
+ const board=async(path='board')=>(await call(path)).json()
+ const edit=(action,extra={})=>call('admin/board',{action,...extra},{origin:'https://api.example',Authorization:'Bearer test'})
+ assert.equal((await call('admin/board',{action:'publish',body:'no'},{origin:'https://api.example'})).status,401)
+ assert.equal((await call('admin/board',{action:'unpin'},{Authorization:'Bearer test'})).status,403)
+ assert.equal((await edit('publish',{body:' '})).status,400)
+ assert.equal((await edit('publish',{body:'欢迎！'})).status,200)
+ assert.equal((await board()).announcement.body,'欢迎！')
+ await edit('publish',{body:'第二版'})
+ for(let i=0;i<14;i++)await call('notes',{id:crypto.randomUUID(),body:'便签 '+i,color:'lemon'})
+ const first=await board()
+ assert.equal(first.notes.length,12)
+ assert.equal(first.announcement.body,'第二版')
+ assert.deepEqual((await board('board?before='+first.next)).notes.map(n=>n.id),[2,1])
+ assert.equal((await call('board?before=a')).status,400)
+ assert.equal((await edit('remove',{id:14})).status,200)
+ assert.equal((await board()).notes[0].id,13)
+ await edit('unpin')
+ assert.equal((await board()).announcement,null)
 })

@@ -207,10 +207,10 @@ dialog:has(#prefs:not([hidden])){max-width:min(94vw,600px);max-height:88vh;overf
 }
 
 /* Visitor book */
-#guestTotal,#guestButton{position:absolute;left:50%;translate:-50% 0;white-space:nowrap;padding:9px 17px;font-size:14px;letter-spacing:.04em}
+#guestTotal{position:absolute;left:50%;translate:-50% 0;white-space:nowrap;padding:9px 17px;font-size:14px;letter-spacing:.04em}
 #guestTotal{bottom:6.2%}
 #guestTotal:before{content:'';width:6px;height:6px;border-radius:50%;background:#efd393}
-#guestButton{top:16%;padding:12px 20px;background:#742632ed;color:#fff8df}
+
 #guestPanel{text-align:center}
 #guestPanel h2{font:600 25px "Songti SC",serif;letter-spacing:.12em;color:var(--blue)}
 #postcard{width:100%;border-radius:8px;display:block}
@@ -219,5 +219,60 @@ dialog:has(#prefs:not([hidden])){max-width:min(94vw,600px);max-height:88vh;overf
 #guestPanel label{font-size:14px;margin:18px 0 6px}
 #guestOpt{accent-color:var(--blue);vertical-align:middle}
 #guestDone{margin-top:14px;color:var(--ink);background:#f1eee6}
-@media(max-aspect-ratio:4/5){#guestTotal{bottom:calc(24% + max(7vh,48px) + 12px);font-size:12px}#guestButton{top:65px;left:auto;right:4%;translate:none;padding:10px 16px}}
-@media(max-height:550px){#guestTotal{bottom:calc(18% + 50px);font-size:12px;padding:6px 14px}#guestButton{top:21%}}
+@media(max-aspect-ratio:4/5){#guestTotal{bottom:calc(24% + max(7vh,48px) + 12px);font-size:12px}}
+@media(max-height:550px){#guestTotal{bottom:calc(18% + 50px);font-size:12px;padding:6px 14px}}
+
+/* Gate signs and the public pinboard */
+#gateActions{position:absolute;display:flex;gap:9px;top:86px;left:50%;translate:-50% 0}
+#gateActions button{padding:12px 18px;background:#792734ed;color:#fff8df;font-size:14px;white-space:nowrap}
+#gateActions #boardButton{background:#164b40ed}
+dialog:has(#boardPanel:not([hidden])){width:min(94vw,760px);max-width:none;max-height:90dvh;padding:0;border-radius:19px;background:#f2eddf;overscroll-behavior:contain}
+#boardPanel{--green:#17493f;padding:0 26px 22px;color:#293e37;line-height:1.6}
+.boardHeading{background:var(--green);border-bottom:5px solid #b78d60;color:#fff4d7;padding:21px 26px 16px;margin:0 -26px 18px}
+.boardHeading span{font:12px system-ui;letter-spacing:.2em;color:#d0dece}
+.boardHeading h2{margin:3px 0 0;font:600 26px "Songti SC",serif;letter-spacing:.12em}
+#pinnedNote{padding:20px 22px 16px;border:1px solid #e6d6b6;border-left:4px solid #8a3237;background:#fffdf4;box-shadow:0 3px 7px #6f452713}
+#pinnedNote strong{color:#862f33;font-size:14px;letter-spacing:.09em}
+#pinnedNote time{float:right;font-size:12px;color:#736557}
+#pinnedText,#paperWall article div{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+#pinnedText{margin-top:8px;font-size:16px;line-height:1.85}
+.boardTools{display:flex;align-items:center;gap:12px;margin:18px 0 12px}
+.boardTools h3{margin:0 auto 0 0;font-size:17px}
+#boardPanel button{font-size:14px;min-height:38px;padding:0 12px;border-radius:10px;color:var(--green)}
+#boardPanel #writeNote,#boardPanel #sendNote{background:var(--green);color:white}
+#boardPanel button:disabled{opacity:.55}
+#boardPanel #boardDone,#boardPanel #olderNotes{margin:16px auto 0;background:#e3ddce;padding:0 20px}
+#boardPanel #olderNotes{background:none;text-decoration:underline}
+#noteForm{background:#fffbf0;padding:14px;border-radius:12px}
+#noteText{padding:15px;display:block;resize:vertical;width:100%;font:16px/1.6 system-ui;border:0;outline-color:var(--green);border-radius:5px;user-select:text;color:#2e362d}
+#noteForm .boardTools{margin:10px 0 6px;gap:8px}
+#noteForm small{color:#665d4c}
+#noteColors{display:flex;gap:10px;margin-right:auto}
+#noteColors input{appearance:none;width:24px;height:24px;margin:0;border-radius:50%;border:1px solid #543e2424;background:#ffeba6;cursor:pointer}
+#noteColors input[value=mint]{background:#cde8d4}
+#noteColors input[value=rose]{background:#fad2c7}
+#noteColors input[value=sky]{background:#cfe4f4}
+#noteColors input:checked{outline:2px solid var(--green);outline-offset:2px}
+#noteState:not(:empty),#sendState:not(:empty){text-align:center;margin:14px 0;font-size:14px;line-height:1.8}
+#sendState{color:#822b34}
+#noteState:not(:empty){border:1px dashed #a79b80;border-radius:10px;padding:26px 14px}
+#paperWall{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 2px}
+#paperWall article{position:relative;min-height:152px;padding:24px 16px 10px;font-size:15px;box-shadow:0 3px 6px #482e1a22;display:flex;flex-direction:column;gap:10px}
+#paperWall article:nth-child(3n+1){rotate:-1deg}
+#paperWall article:nth-child(3n){rotate:1deg}
+#paperWall article:before{content:'';position:absolute;left:50%;top:6px;background:#a64138;border-radius:50%;width:10px;height:10px;box-shadow:1px 2px 3px #48110555,inset 2px 2px 2px #ffffff55}
+#paperWall time{font:12px Georgia,serif;align-self:end;margin-top:auto;color:#584c40}
+@media(max-width:700px){
+ #gateActions{top:65px;left:auto;right:4%;translate:none;gap:5px}
+ #gateActions button{font-size:12px;padding:11px 12px}
+ #paperWall{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #paperWall article{font-size:14px;padding:24px 11px 10px}
+ #boardPanel{padding:0 14px 15px}
+ .boardHeading{margin:0 -14px 14px;padding:16px 18px 12px}
+ #boardPanel button{padding:0 9px;font-size:13px}
+ #noteForm{padding:10px}
+ #noteColors{gap:7px}
+ #noteColors input{width:22px;height:22px}
+}
+@media(max-width:365px){#gateActions{top:110px}#noteForm .boardTools{flex-wrap:wrap}}
+@media(max-height:550px) and (min-width:701px){#gateActions{top:64px}}

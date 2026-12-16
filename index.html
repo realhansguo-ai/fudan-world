@@ -10,7 +10,7 @@
 <!-- Contact: fill in either or both. Empty values are not shown. -->
 <meta name="contact-email" content="realhansguo@gmail.com">
 <meta name="contact-home" content="https://hansguo-site.brain-plus.workers.dev/">
-<link rel="stylesheet" href="style.css?v=473a045a4763">
+<link rel="stylesheet" href="style.css?v=56bbaf38f331">
 </head>
 <body>
 <canvas id="world"></canvas>
@@ -49,7 +49,10 @@
 <div id="airInfo" class="glass" hidden><strong></strong><span></span><span></span></div>
 <div id="airKeys" class="keys glass" hidden></div>
 <div id="stick"><div></div></div>
-<button class="glass" id="guestButton" hidden>正门签到 · R</button>
+<div id="gateActions" hidden>
+<button class="glass" id="guestButton">正门签到 · R</button>
+<button class="glass" id="boardButton">告示板 · T</button>
+</div>
 <div id="gear">
 <button id="flight" class="glass" title="高速飞行 / 降落 (G)" aria-label="高速飞行或降落"><i data-icon="wing"></i></button>
 <button id="web" class="glass" title="按住荡蛛丝 (鼠标左/右键 · Q/E)" aria-label="按住荡蛛丝"><i data-icon="web"></i></button>
@@ -67,6 +70,28 @@
 <div id="toast" role="status"></div>
 <dialog id="panel">
 <button class="close" aria-label="关闭"><i data-icon="close"></i></button>
+<section id="boardPanel" hidden>
+<div class="boardHeading"><span>邯郸校区　/　复旦正门</span><h2>校门告示板</h2></div>
+<div id="pinnedNote" hidden><strong>作者公告</strong><time id="pinnedDate"></time><div id="pinnedText"></div></div>
+<div class="boardTools"><h3>匿名便签</h3><button id="boardRefresh">刷新</button><button id="writeNote">＋ 写便签</button></div>
+<form id="noteForm" hidden>
+<textarea id="noteText" aria-label="便签内容" maxlength="80" rows="3" required placeholder="写下你想留在这里的一句话…"></textarea>
+<div class="boardTools">
+<div id="noteColors" role="radiogroup" aria-label="便签颜色">
+<input type="radio" name="color" aria-label="浅黄" value="lemon" checked>
+<input type="radio" name="color" aria-label="薄荷绿" value="mint">
+<input type="radio" name="color" aria-label="桃粉" value="rose">
+<input type="radio" name="color" aria-label="浅蓝" value="sky">
+</div><small id="noteLength"></small><button id="sendNote">公开贴上</button>
+</div>
+<small>所有人可见，请勿填写个人信息或链接。每分钟一张，每天最多三张。</small>
+</form>
+<div id="sendState" role="status"></div>
+<div id="paperWall"></div>
+<div id="noteState" role="status"></div>
+<button id="olderNotes" hidden>更早的便签</button>
+<button id="boardDone">继续漫游</button>
+</section>
 <section id="guestPanel" hidden>
 <h2>复旦访客簿</h2>
 <canvas id="postcard" width="1080" height="740" aria-label="复旦正门签到纪念卡" hidden></canvas>
@@ -80,6 +105,7 @@
 <section id="instructions">
 <h2>操作指南</h2>
 <ul>
+<li>复旦正门 · 签到 / 告示板 <span>R / T</span></li>
 <li>移动方向 <span>W A S D / 方向键</span></li><li>旋转视角 · 缩放 <span>点击画面后移动鼠标 · 滚轮</span></li>
 <li>奔跑 · 跳跃 <span>Shift · 空格</span></li><li>骑单车 · 骑电动车（Shift 加速） <span>B · N</span></li>
 <li>高速飞行 · 降落到屋顶或地面 <span>G</span></li>
@@ -145,8 +171,9 @@
     "./avatar.js": "./avatar.js?v=28fde9aec8d4",
     "./silk.js": "./silk.js?v=5b267f10b780",
     "./visitor-count.js": "./visitor-count.js?v=df2c979d2ce5",
-    "./guestbook.js": "./guestbook.js?v=e2400dd412cd"
+    "./noticeboard.js": "./noticeboard.js?v=09bbf1555f1a",
+    "./guestbook.js": "./guestbook.js?v=09f7063ae60d"
   }
 }</script>
-<script type="module" src="game.js?v=3d51c51b16f1"></script>
+<script type="module" src="game.js?v=1c470b04367c"></script>
 </body></html>
