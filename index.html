@@ -10,7 +10,7 @@
 <!-- Contact: fill in either or both. Empty values are not shown. -->
 <meta name="contact-email" content="realhansguo@gmail.com">
 <meta name="contact-home" content="https://hansguo-site.brain-plus.workers.dev/">
-<link rel="stylesheet" href="style.css?v=e965dddba595">
+<link rel="stylesheet" href="style.css?v=a72999823f55">
 </head>
 <body>
 <canvas id="world"></canvas>
@@ -21,6 +21,7 @@
 <button class="glass" id="sound" aria-label="开启声音" title="开启声音"><i data-icon="mute"></i></button>
 <button class="glass" id="help" aria-label="操作指南" title="操作指南"><i data-icon="help"></i></button>
 <button id="light" class="glass" aria-label="切换光照" title="切换光照 (L)"><i data-icon="sun"></i></button>
+<button id="weather" class="glass" aria-label="切换天气" title="晴天 · 切换天气 (Y)"><i data-icon="rain"></i></button>
 <button class="glass" id="prefsButton" aria-label="设置" title="设置 (O)"><i data-icon="gear"></i></button>
 <button class="glass" id="full" aria-label="全屏" title="全屏"><i data-icon="expand"></i></button>
 </nav>
@@ -112,7 +113,7 @@
 <li>高速飞行 · 降落到屋顶或地面 <span>G</span></li>
 <li>上升 · 下降 · 加速 <span>空格 · C · Shift</span></li><li>飞行中低头前进俯冲 · 抬头前进爬升 <span>W + 鼠标</span></li>
 <li>左手蛛丝 · 右手蛛丝 <span>按住鼠标左键 · 右键（或 Q · E）</span></li><li>双手双丝 · 松开一侧 · 全部松开 <span>同时按住 · 放开一键 · 都放开抛出</span></li>
-<li>光照切换 · 设置 <span>L · O</span></li><li>打开校园地图 · 俯瞰校园 <span>M · V</span></li><li>切换第一、第三人称 <span>F</span></li><li>返回首页 <span>Esc</span></li></ul>
+<li>光照切换（晨光、日光、夕照、火烧云、夜晚） · 晴雨切换 · 设置 <span>L · Y · O</span></li><li>打开校园地图 · 俯瞰校园 <span>M · V</span></li><li>切换第一、第三人称 <span>F</span></li><li>返回首页 <span>Esc</span></li></ul>
 <p>点击画面锁定鼠标，按 Esc 解锁。左手蛛丝挂向左前方，右手挂向右前方；两手同时挂住时收丝更快、速度更高。松开一侧只放掉那根丝，两侧都松开就被抛出滑翔。飞行时松开方向键可悬停，降到空地上会自动落地，空中按 G 可切换到飞行。</p>
 <p>触屏用左侧摇杆移动，滑动屏幕转向。点纸飞机起飞或降落，长按蛛网摆荡。飞到楼顶上方再次降落即可在屋顶行走，跳跃能越过矮墙。飞行中按住上下箭头升降，双右箭头加速。</p>
 <small>独立制作的单人漫游游戏，底图来自 OpenStreetMap。未标注的楼高、外观、绿化及部分连接路为示意。</small>
@@ -142,7 +143,7 @@
   "imports": {
     "./vendor/three.module.min.js": "./vendor/three.module.min.js?v=08fd7545d13d",
     "./vendor/RoundedBoxGeometry.js": "./vendor/RoundedBoxGeometry.js?v=f0cb82abfa30",
-    "./settings.js": "./settings.js?v=28fcf1ccffc6",
+    "./settings.js": "./settings.js?v=78f1f040827c",
     "./campus-data.js": "./campus-data.js?v=0ea1201a1684",
     "./precincts.js": "./precincts.js?v=7bb1e308c6b4",
     "./network.js": "./network.js?v=b00e1af34fe5",
@@ -153,14 +154,14 @@
     "./traffic.js": "./traffic.js?v=3f1cf658c10b",
     "./fields.js": "./fields.js?v=efff57ca6f6c",
     "./paving.js": "./paving.js?v=370f7e121281",
-    "./landscape.js": "./landscape.js?v=dd10bb6fe90e",
+    "./landscape.js": "./landscape.js?v=f2f8dc072521",
     "./residences.js": "./residences.js?v=1eb4a0db9875",
     "./courts.js": "./courts.js?v=deca71e67d2a",
     "./blocks.js": "./blocks.js?v=27cf99ef497f",
     "./studies.js": "./studies.js?v=96b0424753f5",
     "./campus-details.js": "./campus-details.js?v=f85b4a0bbd39",
     "./outer.js": "./outer.js?v=10ee4cadae7c",
-    "./survey.js": "./survey.js?v=54875c88e89f",
+    "./survey.js": "./survey.js?v=9eb0231d0234",
     "./landmarks.js": "./landmarks.js?v=9e4fee0bd9cd",
     "./streetscape.js": "./streetscape.js?v=0967d4bdd87e",
     "./garden.js": "./garden.js?v=bf1a51dd4b97",
@@ -168,7 +169,8 @@
     "./architecture.js": "./architecture.js?v=6c2f9077896b",
     "./directory.js": "./directory.js?v=6a5592522825",
     "./navigation.js": "./navigation.js?v=4e74dcb623ff",
-    "./scene.js": "./scene.js?v=f6756962572b",
+    "./rain.js": "./rain.js?v=91523a625649",
+    "./scene.js": "./scene.js?v=b79677b8cc2d",
     "./avatar.js": "./avatar.js?v=28fde9aec8d4",
     "./silk.js": "./silk.js?v=5b267f10b780",
     "./visitor-count.js": "./visitor-count.js?v=df2c979d2ce5",
@@ -176,5 +178,5 @@
     "./guestbook.js": "./guestbook.js?v=09f7063ae60d"
   }
 }</script>
-<script type="module" src="game.js?v=1c470b04367c"></script>
+<script type="module" src="game.js?v=fc54efc2ea52"></script>
 </body></html>

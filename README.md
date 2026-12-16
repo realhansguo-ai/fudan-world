@@ -21,10 +21,10 @@ Open the game in a WebGL 2 browser and select **开始漫游 Play**. The menus a
 | Climb, descend, boost · 上升、下降、加速 | Space, C, Shift. Hold W and look down to dive or up to climb; descending onto a roof or open ground lands |
 | Swing from a building or tree · 摆荡 | Hold the left mouse button (or Q) for a left-hand web, the right button (or E) for a right-hand web, both for two webs. Releasing one drops that web; releasing both flings you into a glide |
 | Change camera or see the campus from above · 切换视角、俯瞰 | F, V |
-| Map and lighting · 地图和光照 | M, L |
+| Map, lighting and weather · 地图、光照和天气 | M, L (morning, day, sunset, burning clouds, night), Y (rain) |
 | Settings: resolution, quality, view distance, NPCs, controls, sound · 设置 | O or the gear button |
 
-从默认正门起点点一次左箭头可直接前往三教屋顶，点两次可从光华楼屋顶出发。漫游中飞到楼顶上方按 G 或按住 C 降落，按空格跃过矮墙，按 F 查看第三人称。离开屋面后会按重力下落。屋面设备和校园内的行人、骑车学生、接驳车路线均为模拟。
+按 L 可依次切换晨光、日光、夕照、火烧云和夜晚。傍晚的火烧云把整片云层染成金红色。夜晚教学楼亮起灯窗，路灯照亮路面。按 Y 下雨，路面变湿并积起水洼，开启声音后能听到雨声。从默认正门起点点一次左箭头可直接前往三教屋顶，点两次可从光华楼屋顶出发。漫游中飞到楼顶上方按 G 或按住 C 降落，按空格跃过矮墙，按 F 查看第三人称。离开屋面后会按重力下落。屋面设备和校园内的行人、骑车学生、接驳车路线均为模拟。
 
 ## Run locally · 本地运行
 
