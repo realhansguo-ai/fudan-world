@@ -20,7 +20,10 @@ export function planeTree(x,z,s){
  block(x,z,.64*s,.64*s)
 }
 export function tree(x,z,s,rise=1,autumn=false){
- trees.push({x,z,s,rise,autumn,angle:random()*turn,tint:span(.72,1.13)})
+ // A smaller, upright crown leaves gaps between older spreading trees.
+ const form=Math.sin(x*8.1+z*1.7)
+ const spread=.81+.145*form
+ trees.push({x,z,s,rise:rise*(.97-.105*form),spread,autumn,angle:random()*turn,tint:span(.71,1.12)})
  block(x,z,.82*s,.82*s)
 }
 export function hedge(x,z,r){bushes.push({x,z,s:r,angle:random()*turn,tint:span(.74,1.16)})}
@@ -319,11 +322,14 @@ export function forest(scene){
        mesh.castShadow=level%3!==0;mesh.receiveShadow=true
        if(i)mesh.customDepthMaterial=depth
        const temp=new T.Object3D()
-       items.forEach(({x,z,s,angle,tint,rise=1,autumn},j)=>{
-         temp.position.set(x,terrain(x,z),z);temp.rotation.y=angle;temp.scale.set(s*(.94+.14*Math.cos(angle*3)),s*(group===redwoods?1.14:rise)*(.89+.12*tint),s*(.96+.09*Math.sin(angle*5)));temp.updateMatrix()
+       items.forEach(({x,z,s,angle,tint,rise=1,autumn,spread=group===planes?.88:1},j)=>{
+         temp.position.set(x,terrain(x,z),z);temp.rotation.y=angle;temp.scale.set(s*spread*(.94+.14*Math.cos(angle*3)),s*(group===redwoods?1.14:rise)*(.89+.12*tint),s*spread*(.96+.13*Math.sin(angle*5)));temp.updateMatrix()
          mesh.setMatrixAt(j,temp.matrix)
          const hue=new T.Color(tint*(1+.118*Math.sin(angle*3)),tint,tint*(1.05+.167*Math.cos(angle)))
-         if(i)hue.multiply(group===redwoods?new T.Color(.61,.72,.86):autumn?new T.Color(3.47,.31,.33):new T.Color(.87,.81,.84))
+         if(i&&group===trees&&!autumn){
+           const warm=.5+.5*Math.sin(x*.21-z*.33+angle)
+           hue.multiply(new T.Color(.82+.41*warm,.84-.12*warm,.79-.21*warm))
+         }else if(i)hue.multiply(group===redwoods?new T.Color(.61,.72,.86):autumn?new T.Color(3.47,.31,.33):new T.Color(.87,.81,.84))
          mesh.setColorAt(j,hue)
        })
        meshes.push(mesh);scene.add(mesh)
@@ -451,11 +457,49 @@ export function aerial(shader){
     gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeTint(normalize(-vViewPosition),hazeSun,fogColor),fogFactor);
   #endif`)
 }
+// Metre-scale lime bloom, rain tracks and damp near the foot of a wall.
+// Sample in world coordinates so repeated facade bays age independently.
+function weather(shader){
+ shader.uniforms.weatherNoise={value:noise}
+ shader.vertexShader='varying vec3 siteMetres;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   #ifdef USE_INSTANCING
+     siteMetres=(instanceMatrix*vec4(transformed,1.)).xyz;
+   #else
+     siteMetres=transformed;
+   #endif
+   #include <project_vertex>
+ `)
+ shader.fragmentShader='varying vec3 siteMetres;uniform sampler2D weatherNoise;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec3 site=siteMetres;
+   vec3 axis=abs(normalize(cross(dFdx(site),dFdy(site))));
+   float run=site.x+site.z*.87;
+   vec2 weatherUV=vec2(run,site.y+site.z*.29);
+   vec3 cloud=texture2D(weatherNoise,weatherUV*.00072).rgb;
+   float wash=texture2D(weatherNoise,vec2(run*.016,site.y*.00054)).g;
+   float bare=1.-smoothstep(.028,.105,diffuseColor.b-diffuseColor.r);
+   float damp=(1.-smoothstep(.0,.68+cloud.g*1.13,site.y))*.31;
+   float streak=smoothstep(.49,.86,wash)*(.04+.21*cloud.b);
+   vec3 rainTint=vec3(1.)-vec3(.93,.97,1.05)*(damp+streak)+vec3(.24,.21,.155)*(cloud.r-.48);
+   diffuseColor.rgb*=mix(vec3(1.),rainTint,bare*(1.-axis.y));
+   if(axis.y>.985 && site.y>5.5){
+     // Expansion joints and unevenly sun-bleached waterproofing.
+     vec2 gridUV=site.xz/vec2(3.,4.);
+     vec2 edge=abs(fract(gridUV+.5)-.5);
+     vec2 aa=max(fwidth(gridUV),vec2(.002));
+     vec2 seam=1.-smoothstep(vec2(.001),aa+.002,edge);
+     float joint=max(seam.x/(1.+aa.x*65.),seam.y/(1.+aa.y*65.));
+     float repair=texture2D(weatherNoise,(floor(gridUV)+.5)/512.).b;
+     diffuseColor.rgb*=.91+.17*cloud.g+.094*(repair-.5)-joint*.34;
+   }
+ `)
+}
 // Painted facades: glazing in the texture is blue-grey, so it turns glossy
 // and picks up the sky; render and stone stay matte.
 export function facadeMaterial(mat){
  mat.onBeforeCompile=shader=>{
   aerial(shader)
+  weather(shader)
   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
     float pane=smoothstep(.012,.05,diffuseColor.b-diffuseColor.r)*(1.-smoothstep(.12,.3,diffuseColor.g));
@@ -486,14 +530,14 @@ export function projectSun(direction,warmth){
      }
    }
  }
- for(const group of [trees,planes,redwoods])for(const {x,z,s,rise} of group){
+ for(const group of [trees,planes,redwoods])for(const {x,z,s,rise,spread=group===planes?.88:1} of group){
    const t=s*rise*(group===redwoods?6:10)
    c.fillStyle='#252e366e'
    c.beginPath()
    for(let j=0;j<9;j++){
-     const a=j*2.4+x,r=s*(1.8+.71*Math.sin(z+j*1.2))
+     const a=j*2.4+x,r=s*spread*(1.8+.71*Math.sin(z+j*1.2))
      const u=x+dx*(t+2*s*Math.sin(a))+r*Math.cos(a),v=z+dz*(t+2*s*Math.sin(a))+r*Math.sin(a)
-     c.moveTo(u+2.84*s,v);c.arc(u,v,2.84*s,0,turn)
+     c.moveTo(u+2.84*s*spread,v);c.arc(u,v,2.84*s*spread,0,turn)
    }
    c.fill()
  }
@@ -629,6 +673,7 @@ export function finishMaterial(mat){
  mat.onBeforeCompile=shader=>{
   shader.uniforms.uGrain={value:noise}
   aerial(shader)
+  weather(shader)
   // Dark neutral paint (lamp posts, railings, frames) reads as enamelled
   // metal; blue-grey panels read as glass. Everything else stays matte.
   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`

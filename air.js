@@ -13,10 +13,10 @@ export function branch(x,z,y){
  if(y>6)bucket(cell(x),cell(z)).points.push(new Vector3(x,y,z))
 }
 export const silhouettes=[]
-export function roof(polygon,y,hook=true){
+export function roof(polygon,y,hook=true,surface=null){
  if(hook)silhouettes.push({polygon,y})
  const [l,t,r,b]=bounds(polygon[0])
- const item={polygon,y}
+ const item={polygon,y,surface,l,t,r,b}
  for(let i=cell(l-1);i<=cell(r+1);i++)
  for(let j=cell(t-1);j<=cell(b+1);j++)bucket(i,j).roofs.push(item)
  if(!hook)return
@@ -25,13 +25,32 @@ export function roof(polygon,y,hook=true){
    for(let j=0;j<n;j++)branch(x+(u-x)*j/n,z+(v-z)*j/n,y)
  }
 }
+// Use the same local axes, ridge and hip cuts as the rendered tiles.
+// y is the upper bound for broad phase rejection and distant shadows.
+export function roofPanel(x,z,angle,w,d,eaves,rise=0,hip=0){
+ const c=Math.cos(angle),s=Math.sin(angle),a=w/2,b=d/2
+ const ring=[[-a,-b],[a,-b],[a,b],[-a,b],[-a,-b]].map(([u,v])=>[x+c*u+s*v,z-s*u+c*v])
+ roof([ring],eaves+rise,false,rise?(px,pz)=>{
+   const u=Math.abs((px-x)*c-(pz-z)*s),v=Math.abs((px-x)*s+(pz-z)*c)
+   return eaves+rise*Math.max(0,Math.min(1-v/b,hip?(a-u)/hip:1))
+ }:null)
+}
+// Barycentric height on the actual triangles of non-planar roofs.
+export function roofTriangle(a,b,c){
+ const [x,y,z]=a,dx=b[0]-x,dz=b[2]-z,ex=c[0]-x,ez=c[2]-z,det=dx*ez-dz*ex
+ if(!Number.isFinite(det)||Math.abs(det)<.00001)return
+ roof([[a,b,c,a].map(v=>[v[0],v[2]])],Math.max(y,b[1],c[1]),false,(u,v)=>{
+   const i=((u-x)*ez-(v-z)*ex)/det,j=(dx*(v-z)-dz*(u-x))/det
+   return Math.min(Math.max(y,b[1],c[1]),y+(b[1]-y)*i+(c[1]-y)*j)
+ })
+}
 export function roofAt(x,z,pad=0){
  let top=0
  const zone=grid.get(key(cell(x),cell(z)))
  if(!zone)return top
- for(const {polygon,y} of zone.roofs){
-   if(y<=top)continue
-   if(inside(x,z,polygon)||pad&&polygon.some(r=>r.some((p,i)=>i&&dist2(x,z,r[i-1],p)<pad*pad)))top=y
+ for(const {polygon,y,surface,l,t,r,b} of zone.roofs){
+   if(y<=top||x<l-pad||x>r+pad||z<t-pad||z>b+pad)continue
+   if(inside(x,z,polygon)||pad&&polygon.some(r=>r.some((p,i)=>i&&dist2(x,z,r[i-1],p)<pad*pad)))top=surface?Math.max(top,surface(x,z)):y
  }
  return top
 }
@@ -84,19 +103,76 @@ const gate=(x,z)=>Math.abs(z-290.37)<2.55&&Math.abs(x+232.77)<16.3
 const passage=x=>Math.abs(x+232.77)<4.2||Math.abs(Math.abs(x+232.77)-6.65)<.64
 const canLand=(x,z)=>!gate(x,z)&&!roofAt(x,z,.5)&&clear(x,z,'walk',.48)
 function landing(p){
- if(canLand(p.x,p.z))return new Vector3(p.x,0,p.z)
+ const y=roofAt(p.x,p.z)
+ if(y&&p.y>=y-.01&&playable(p.x,p.z))return new Vector3(p.x,y,p.z)
+ if(canLand(p.x,p.z))return new Vector3(p.x,groundHeight(p.x,p.z),p.z)
  for(let r=1;r<=105;r+=r<10?1:3){
    for(let i=0;i<32;i++){
      const a=i*2.4,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r
      if(!canLand(x,z))continue
-     return new Vector3(x,0,z)
+     return new Vector3(x,groundHeight(x,z),z)
    }
  }
 }
 export function movement(p,signal=()=>{}){
  const v=new Vector3(),radial=new Vector3(),prev=new Vector3()
  let mode='',takeoff=0,goal=null
- let limit=false,exitGate=0
+ let limit=false,exitGate=0,deck=false,fall=false
+ const drift=new Vector3()
+ // Feet are in world space. Ground-only obstacles (trunks, fences and
+ // building footprints) must never block a player several floors above.
+ function jump(){
+   if(mode||fall)return false
+   v.y=3.65;fall=true
+   return true
+ }
+ function walk(dt,dx,dz){
+   if(mode||dt<=0)return 0
+   const x0=p.x,z0=p.z,y0=p.y
+   const n=Math.max(1,Math.ceil(dt*120)),h=dt/n
+   for(let i=0;i<n;i++){
+     const ground=groundHeight(p.x,p.z)
+     if(!fall&&!deck)p.y=ground+.04
+     const raised=deck||p.y>ground+1.85
+     const ox=p.x,oz=p.z
+     if(!fall)drift.set(dx/dt,0,dz/dt)
+     else if(dx||dz){
+       drift.x=lerp(drift.x,dx/dt,6,h)
+       drift.z=lerp(drift.z,dz/dt,6,h)
+     }
+     for(const axis of ['x','z']){
+       if(!drift[axis])continue
+       const x=p.x+(axis==='x'?drift.x*h:0),z=p.z+(axis==='z'?drift.z*h:0)
+       if(raised){
+         if(!inRange(x,z))continue
+         // Step onto low curbs, jump to clear parapets. A higher wall
+         // stops only its normal component, so movement slides along it.
+         const up=roofAt(x,z)-p.y+.04
+         if(up>(fall?.025:.31))continue
+         const wall=roofAt(x,z,.22)
+         if(wall>p.y+.68&&wall>roofAt(p.x,p.z,.22)+.001)continue
+       }else if(!clear(x,z)||Math.abs(groundHeight(x,z)-groundHeight(p.x,p.z))>.34)continue
+       p.x=x;p.z=z
+     }
+     const top=raised?roofAt(p.x,p.z):0
+     const floor=(top||groundHeight(p.x,p.z))+.04
+     if(!fall&&p.y-floor>.34){
+       fall=true
+       drift.set((p.x-ox)/h,0,(p.z-oz)/h)
+     }
+     if(fall){
+       p.y+=v.y*h-4.905*h*h;v.y-=9.81*h
+       if(v.y>0||p.y>floor)continue
+       if(!top&&!clear(p.x,p.z)){
+         goal=landing(p)
+         v.set(0,0,0);fall=deck=false
+         change(goal?'landing':'flight');break
+       }
+     }
+     p.y=floor;deck=!!top;fall=false;v.y=0
+   }
+   return Math.hypot(p.x-x0,p.z-z0,fall?0:p.y-y0)
+ }
  // One strand per hand. Each holds, attaches and lets go independently.
  const hands={
    left:{side:-1,holding:false,anchor:null,length:0,age:0,timer:0,old:null},
@@ -107,12 +183,14 @@ export function movement(p,signal=()=>{}){
  const attached=()=>both.some(hand=>hand.anchor)
  function change(next){
    mode=next
+   if(next)deck=fall=false
    if(next!=='swing')for(const hand of both)hand.anchor=null
    if(next!=='landing')goal=null
    signal(next)
  }
  function letGo(){for(const hand of both){hand.holding=false;hand.old=null}}
- function reset(){
+ function reset(onRoof=false){
+   deck=onRoof;fall=false;drift.set(0,0,0)
    for(const hand of both){hand.holding=false;hand.old=null;hand.timer=hand.age=hand.length=0}
    takeoff=0;limit=false
    exitGate=0;v.set(0,0,0);change('')
@@ -171,7 +249,8 @@ export function movement(p,signal=()=>{}){
  }
  function step(dt,{x,z,yaw,pitch,lift,boost,level=.3}){
    if(!mode)return
-   const n=Math.max(1,Math.ceil(dt*120)),h=dt/n
+   // At boost speed even a single 120 Hz tick can skip a parapet.
+   const n=Math.max(1,Math.ceil(dt*Math.max(120,(boost?90:v.length())/.22))),h=dt/n
    const sin=Math.sin(yaw),cos=Math.cos(yaw),scale=1/Math.max(1,Math.hypot(x,z))
    const dx=(x*cos+z*sin)*scale,dz=(z*cos-x*sin)*scale
    let edge=false
@@ -196,24 +275,24 @@ export function movement(p,signal=()=>{}){
        }
        v.clampLength(0,90)
      }else if(mode==='landing'){
-       // Approach an open patch before descending over buildings or water.
+       // Descend in place over a roof, or approach clear ground over water.
        const u=goal.x-p.x,w=goal.z-p.z,d=Math.hypot(u,w)
        if(d>.1){
          const k=Math.min(22/d,1/h)
          v.set(u*k,0,w*k)
          const nx=p.x+v.x*h,nz=p.z+v.z*h
-         const obstacle=gate(nx,nz)&&p.y>4.87?9.1:roofAt(nx,nz,.44)
+         const obstacle=roofAt(p.x,p.z)>p.y+.01?0:roofAt(nx,nz,.44)
          if(p.y<obstacle+.28||p.y<Math.min(4,d)){
            v.set(0,22,0)
          }
        }else{
          p.x=goal.x;p.z=goal.z
-         v.set(0,-Math.min(40,4+2*Math.max(0,p.y-groundHeight(p.x,p.z))),0)
+         v.set(0,-Math.min(40,4+2*Math.max(0,p.y-goal.y)),0)
        }
      }else{
        // Tangential steering and gravity. Only a taut line can pull. Reel
        // in while approaching the pivot so low branches clear the pavement.
-       v.y-=15.4*h
+       v.y-=9.81*h
        // Two strands reel in faster and steer harder than one.
        const pair=hands.left.anchor&&hands.right.anchor
        const steer=pair?18:attached()?14:8
@@ -253,45 +332,43 @@ export function movement(p,signal=()=>{}){
      // The arch is open under the central lintel. Keep the low
      // passage usable without passing through the lintel on ascent.
      const under=gate(p.x,p.z),open=under&&passage(p.x)&&prev.y<=4.87
+     const before=roofAt(prev.x,prev.z)
      if(open&&p.y>4.87){p.y=4.87;v.y=0}
-     const top=under&&!open?9.1:roofAt(p.x,p.z,.4)
-     if(top&&p.y<top+.18){
-       if(prev.y>=top+.18){p.y=top+.18;v.y=0}
-       else{
-         p.x=prev.x;p.z=prev.z;v.x=v.z=0
-         if(attached()){
-           // Redirect momentum up the wall so a held swing can crest its ledge.
-           v.y=Math.max(v.y,Math.min(34,Math.sqrt(31*Math.max(4,top-p.y+4))))
-           for(const hand of both)hand.timer=.18
-           change('coast')
-         }
+     const next=roofAt(p.x,p.z)
+     const ceiling=open?0:under?9.068:roofAt(p.x,p.z,.32)
+     const crossing=next>before+.001&&next>prev.y+.01
+     if(!open&&ceiling>prev.y+.005&&p.y<ceiling&&
+        (crossing||ceiling>roofAt(prev.x,prev.z,.32)+.001)){
+       p.x=prev.x;p.z=prev.z;v.x=v.z=0
+       if(attached()){
+         v.y=Math.max(v.y,Math.min(34,Math.sqrt(31*Math.max(4,ceiling-p.y+4))))
+         for(const hand of both)hand.timer=.18
+         change('coast')
        }
      }
-     const floor=groundHeight(p.x,p.z)+.04
-     if(mode==='flight'){
-       // Descending onto open ground ends the flight; elsewhere hover.
-       if(p.y<floor+.5&&v.y<-1.5&&!takeoff&&canLand(p.x,p.z)){
-         p.y=floor;reset();break
-       }
-       if(p.y<floor+.5){p.y=floor+.5;v.y=Math.max(0,v.y)}
-     }else if(mode!=='landing'||v.y<0){
-       if(p.y<=floor||mode!=='landing'&&top&&p.y<=top+.18){
-         if(canLand(p.x,p.z)){
-           p.y=floor
-           if(both.some(hand=>hand.holding&&hook(hand,yaw,pitch))){v.y=12;continue}
-           reset()
-         }else{
-           p.y=Math.max(p.y,floor+.5,roofAt(p.x,p.z,.4)+.2)
-           v.set(0,0,0);goal=landing(p);letGo()
-           change(goal?'landing':'flight')
-         }
+     // Resolve downward crossings at the feet, never at the padded
+     // wall radius. A player below an overhang can still reach the ground.
+     const surface=roofAt(p.x,p.z),below=surface>prev.y+.01
+     const top=below?0:surface,floor=(top||groundHeight(p.x,p.z))+.04
+     if(below&&p.y>surface-1.8&&prev.y<=surface-1.8){p.y=surface-1.8;v.y=0}
+     if(p.y>floor||v.y>0)continue
+     const supported=top?playable(p.x,p.z):below?clear(p.x,p.z):canLand(p.x,p.z)
+     if(supported){
+       p.y=floor
+       if(both.some(hand=>hand.holding&&hook(hand,yaw,pitch))){v.y=12;continue}
+       reset(!!top)
+     }else{
+       p.y=floor+.05;v.set(0,0,0)
+       if(mode!=='flight'){
+         goal=landing(p);letGo()
+         change(goal?'landing':'flight')
        }
      }
    }
    if(edge&&!limit)signal('edge')
    limit=edge
  }
- return {step,fly,web,release,reset,v,get mode(){return mode},
+ return {step,fly,web,release,reset,walk,jump,v,get onRoof(){return deck},get falling(){return fall},get mode(){return mode},
    get anchors(){return {left:hands.left.anchor,right:hands.right.anchor}},
    get anchor(){return hands.right.anchor||hands.left.anchor},
    get holding(){return hands.left.holding||hands.right.holding},

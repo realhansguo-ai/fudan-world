@@ -40,11 +40,11 @@ async function show(){
   if(current!==key)return
   if(res.status===401){logout();$('#status').textContent='密钥不正确，请重试。';return}
   if(!res.ok)throw Error()
-  const {played,stamps,days}=await res.json()
+  const {played,estimated,stamps,days}=await res.json()
   if(current!==key)return
   $('#cards').replaceChildren();$('tbody').replaceChildren()
   const peak=Math.max(1,...days.map(d=>d.active))
-  for(const [name,value] of [['累计游玩',played],['今日游玩',days[0].active],['累计签到',stamps],['今日首次签到',days[0].checks]])
+  for(const [name,value] of [['累计实测游玩',played],['今日游玩',days[0].active],['累计签到',stamps],['今日首次签到',days[0].checks]])
    add(add($('#cards'),'article',name),'b',value.toLocaleString())
   for(const d of days){
    const row=add($('tbody'),'tr','')
@@ -52,7 +52,7 @@ async function show(){
    for(const v of [d.day.slice(5),d.active,d.first,d.checks])add(row,'td',v)
   }
   $('form').hidden=true;$('#report').hidden=$('nav').hidden=false
-  $('#status').textContent='更新于 '+new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})+' · 北京时间'
+  $('#status').textContent='首页估计约 '+estimated.toLocaleString('zh-CN')+' 人玩过，含早期估算。下方仅显示实测数据。更新于 '+new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})+'（北京时间）'
  }catch{if(current===key)$('#status').textContent='读取失败，请稍后重试。'}
 }
 $('form').onsubmit=e=>{e.preventDefault();key=$('#key').value.trim().replace(/^ADMIN_KEY=/,'');$('#key').value='';show()}

@@ -1,6 +1,7 @@
+import {gateInscription} from './gate-inscription.js'
 import {athletics} from './fields.js'
 import {forecourts} from './studies.js'
-import {roof} from './air.js'
+import {roof,roofPanel} from './air.js'
 import {courts,familyStore} from './courts.js'
 import {xigarden} from './garden.js'
 import {drape,museum} from './relief.js'
@@ -133,7 +134,8 @@ function roadRibbon(mesh,path,width,h,color){
  }
 }
 export function buildCampus(scene,api){
- const {box,add,sign,texture,pole}=api
+ Object.assign(api,{facadeMaterial,plants:[]})
+ const {box,add,texture,pole}=api
  const ground=new Ground(),solid=new Surface(),facades={}
  const amber=0xecd3ae,ivory=0xffefd4
  let seed=0
@@ -186,7 +188,7 @@ export function buildCampus(scene,api){
     solid.wall(a,b,h,h+.47,old?ivory:0xeddfc9)
    }
    solid.face(p,h+.47,top)
-   roof(p,tall?140.8:f.id===20462552?10.12:h+(old?3.8:.47))
+   roof(p,f.id===20462552?10.12:h+.47)
    if(gh&&!tall){
     for(const ring of p)for(let i=1;i<ring.length;i++){
      const [ax,az]=ring[i-1],[bx,bz]=ring[i],len=Math.hypot(bx-ax,bz-az)
@@ -226,6 +228,8 @@ export function buildCampus(scene,api){
     box(amber,x,136.49,z,19.3,5.02,35)
     box(ivory,x,139.21,z,21,.55,37)
     box(0xa99781,x,140.12,z,15.7,1.35,24.8)
+    roofPanel(x,z,0,21,37,139.485)
+    roofPanel(x,z,0,15.7,24.8,140.795)
     pole(0xacaa96,x,141.36,z+12,.127,1.28)
    }
   }
@@ -268,6 +272,9 @@ export function buildCampus(scene,api){
   function piece(u,d,y,w,h,depth,c,roll=0){
    const [px,pz]=point(u,d)
    box(c,px,y+offset,pz,w,h,depth,0,angle,roll)
+   // Include support slabs and equipment, excluding trim and windows.
+   if(!roll&&y+offset>=6&&w>=.76&&depth>=.76&&w*depth>=1.5)
+     roofPanel(px,pz,angle,w,depth,y+offset+h/2)
   }
   return {point,piece,angle}
  }
@@ -358,14 +365,13 @@ export function buildCampus(scene,api){
  gate(0,6.588,0,9.46,.091,3.18,trim)
  gate(0,8.43,0,31.76,.26,4.32,trim)
  gate(0,8.72,0,32.06,.38,4.43,cream)
+ roofPanel(cx,cz,0,32.19,4.52,9.068)
  gate(0,8.99,0,32.19,.156,4.52,0xa7a9a4)
- for(const s of [-1,1]){
-  gate(0,7.44,s*1.548,9.38,1.61,.062,0xf6f5ef)
-  for(const [i,ch] of [...'复旦大学'].entries()){
-   sign(ch,cx+(i-1.5)*s*1.946,7.39,cz+s*1.595,1.461,1.54,'#84182a','STKaiti, KaiTi, Kaiti SC, serif').rotation.y=s>0?0:Math.PI
-  }
- }
+ for(const s of [-1,1])gate(0,7.44,s*1.548,9.38,1.61,.062,0xf6f5ef)
+ gateInscription(scene,cx,7.44,cz,1.581)
  landmarks(scene,api,front,Surface,bricks)
+ for(const fit of api.plants)fit()
+ api.plants.length=0
  // Guanghua: raised forecourt, separate central glazed bays and paired limestone fins.
  const gh=front(-.35,22.15,.017),G=gh.piece
  const pane=0x38546a,metal=0x87949b
@@ -400,6 +406,7 @@ export function buildCampus(scene,api){
    for(let [x,z,h] of a>0?[[71,14,22.22],[48,1,35.27]]:[[-81,16,22.22],[-55,1,35.27]]){
      box(amber,x,h+.43,z,9.8,.83,9.8)
      add('roof',0x4e6978,x,h+2.38,z,6.72,3.23,6.72,0,.017)
+     roofPanel(x,z,0,6.53,6.53,h+4.18)
      box(0x5f5954,x,h+4.06,z,6.53,.24,6.53)
      for(let j=-3;j<=3;j++)box(0x40484b,x+j*1.04,h+2.43,z+4.005,.085,3.57,.13,-.44,0,0)
    }

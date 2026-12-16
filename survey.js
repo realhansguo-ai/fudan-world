@@ -3,8 +3,7 @@ import {outerPlans,outerBuilding} from './outer.js'
 import {studies,drawStudy} from './studies.js'
 import {plans,buildBlock} from './blocks.js'
 import * as T from './vendor/three.module.min.js'
-import {aerial} from './landscape.js'
-import {roof} from './air.js'
+import {roof,roofAt,roofPanel} from './air.js'
 import {studentMarket} from './courts.js'
 import {features,inside} from './layout.js'
 
@@ -86,18 +85,24 @@ export function survey(scene,api,front,Surface,parts){
      function shell(h,finish,face,cap=0x8c8881){
        detail.face(polygon,h,cap)
        const rise=plans[b.id]?.[6]??({52519921:3.68,52519928:3.82,52519929:3.82,301674305:3.61}[b.id]||0)
-       roof(polygon,h+rise)
+       roof(polygon,h)
        if(!rise&&h>6){
          // Low parapet and a drainage strip along each original edge,
          // including internal courtyards. Stay on the roof side of the wall.
          for(const e of edges.slice(1)){
            if(e.w<1)continue
            e.piece(0,-.053,h+.192,e.w+.11,.4,.21,0xbcb9ac)
+           roofPanel(...e.point(0,-.053),e.angle,e.w+.17,.285,h+.43)
            e.piece(0,-.053,h+.401,e.w+.17,.057,.285,0x70716c)
            if(e.w>5)e.piece(0,-.46,h+.016,e.w-.46,.026,.18,0x74756c)
          }
          // Equipment platforms on specific wings. Position, size and
          // count are inferred from the usable span, not surveyed fixtures.
+         if(h>=10&&b.id!==72259335){
+           // Test the completed roof against all wings, existing tanks,
+           // skylights and hips before placing inferred service equipment.
+           api.plants.push(()=>fitPlant(edges,polygon,h,Math.abs(b.id)+index,api))
+         }
          const plant={
            52519809:[[7,4,3.4],[13,2,4.1]],52519829:[[1,3,4.6]],301674307:[[5,5,3.4],[15,3,3.2]],
            301674316:[[2,4,4],[12,3,3.75]],302089574:[[3,4,4.3]],
@@ -182,7 +187,7 @@ export function survey(scene,api,front,Surface,parts){
  const clinker=grey.build(scene,greyMap)
  clinker.material.dispose()
  clinker.material=new T.MeshStandardMaterial({map:greyMap,bumpMap:greyMap,bumpScale:.036,roughness:.87,vertexColors:true,side:T.DoubleSide})
- clinker.material.onBeforeCompile=aerial
+ api.facadeMaterial(clinker.material)
 }
 
 // Second teaching building. The stepped north side encloses the south
@@ -847,3 +852,50 @@ function foreign({shell,edges,sash,column,word,api,windowBay,steps}){
  word(f,'复旦大学留学生公寓',0,5.05,4.46,6.76,.59,'#384956')
 }
 
+
+// Roof services are illustrative. Orient each bank to a long facade and
+// keep setbacks, courtyards and the maintenance aisle clear.
+function fitPlant(edges,polygon,h,id,api){
+ const spans=edges.slice(1).filter(f=>f.w>12).sort((a,b)=>b.w-a.w)
+ let budget=spans[0]?.w>53?2:1
+ for(const f of spans){
+   const size=f.w>29?2:1
+   for(const along of [0,.24,-.24]){
+     const x=f.w*along,d=-3.9-id%4*.39
+     const free=()=>{
+       for(let u=-size*2;u<=size*2;u++)for(let v=-2;v<=2;v++){
+         const p=f.point(x+u,d+v)
+         if(!inside(...p,polygon)||Math.abs(roofAt(...p)-h)>.05)return false
+       }
+       return true
+     }
+     if(!free())continue
+     const P=(u,v,y,w,t,l,c)=>f.piece(x+u,d+v,h+y,w,t,l,c)
+     const galvanized=[0xa8aaa6,0x969995,0xc0b9ab,0x909b9d][id%4]
+     P(0,0,.073,3.32*size,.146,2.68,0x77736a)
+     if(id%3===0){
+       // Glazed roof lights on dark upstands, with metal glazing bars.
+       P(0,0,.26,3.14*size,.27,1.87,0x65635e)
+       P(0,0,.417,3.08*size,.075,1.79,0x51646b)
+       for(let i=-2*size;i<=2*size;i++)P(i*.77,0,.478,.057,.065,1.84,0xb4bbb9)
+     }else{
+       for(let j=0;j<size;j++){
+         const u=(j-(size-1)/2)*3.14
+         P(u,-.32,.63,2.52,.96,1.42,galvanized)
+         for(const s of sides){
+           const [px,pz]=f.point(x+u+s*.63,d-.32)
+           api.pole(0x525957,px,h+1.124,pz,.498,.045)
+           api.pole(0x9a9e98,px,h+1.16,pz,.126,.048)
+           for(let k=-2;k<=2;k++)P(u+s*.63+k*.152,-.32,1.155,.026,.023,.91-.074*k*k,0x878d88)
+         }
+         for(let k=0;k<5;k++)P(u,.408,.38+k*.116,2.31,.056,.04,0x565958)
+         P(u,.684,.36,.34,.31,.58,0xb2b0a5)
+       }
+       P(0,.981,.36,3*size,.31,.42,0xb2b0a5)
+       for(let j=-size;j<=size;j++)P(j*1.36,.981,.365,.063,.35,.445,0x6c716e)
+     }
+     if(!--budget)return
+     break
+   }
+ }
+}

@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js'
+import {estimatedPlayers} from './visitor-count.js'
 
 const api='https://fudan-world-visitors.brain-plus.workers.dev/api/'
 const $=id=>document.getElementById(id)
@@ -68,7 +69,7 @@ export function guestbook({scene,gate,groundHeight,popup,close,go}){
  const [,x,z]=gate
  const board=sign(scene,x+1.31,groundHeight(x+1.31,z-1.5),z-1.5)
  const button=$('guestButton'),counter=$('guestTotal'),action=$('guestAction'),status=$('guestStatus')
- let id,stamp,enabled=true,near=false,busy=false,played=null
+ let id,stamp,enabled=true,near=false,busy=false,played=0
  try{
   enabled=localStorage.getItem(key+'.off')!=='yes'
   id=localStorage.getItem(key)
@@ -83,10 +84,11 @@ export function guestbook({scene,gate,groundHeight,popup,close,go}){
   return res.json()
  }
  function total(result){
-  if(Number.isSafeInteger(result.played))played=Math.max(played??0,result.played)
-  counter.textContent=played===null?'复旦访客簿':('已有 '+played.toLocaleString()+' 人游玩')
+  if(Number.isSafeInteger(result.played))played=Math.max(played,result.played)
+  counter.textContent='已有约 '+estimatedPlayers(played).toLocaleString('zh-CN')+' 人玩过'
  }
  function refresh(){request('total').then(total).catch(()=>total({}))}
+ total({})
  counter.hidden=false
  refresh()
  function render(){

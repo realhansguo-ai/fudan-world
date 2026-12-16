@@ -237,13 +237,13 @@ function northDining({shell,edges,sash,word,patch,detail,polygon,column}){
  for(const [y,width,len,rise] of [[11.03,depth-4,f.w-5,2.13],[13.14,depth-13,f.w-14,3.63]]){
    const point=(s,t,h)=>[s*(len/2-h*2.98),-depth/2+t*(width/2-h*3.28),y+h*rise]
    for(const s of sides){
-     patch(detail,f,[point(-1,s,0),point(1,s,0),point(-1,s,1),point(1,s,1)],roofBlue)
-     patch(detail,f,[point(s,-1,0),point(s,1,0),point(s,-1,1),point(s,1,1)],blue)
+     patch(detail,f,[point(-1,s,0),point(1,s,0),point(-1,s,1),point(1,s,1)],roofBlue,1,1,true)
+     patch(detail,f,[point(s,-1,0),point(s,1,0),point(s,-1,1),point(s,1,1)],blue,1,1,true)
    }
    P(0,-depth/2,y+rise,len-5.86,.16,width-6.51,roofBlue)
    P(0,-depth/2,y-.17,len,.49,width,metal)
    const loop=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(v=>f.point(...point(...v,0)))
-   roof([loop],y+rise+.09)
+   roof([loop],y)
  }
  for(const u of [-24.2,9.6]){
    P(u,1.94,4.36,14.7,.47,4.1,blue)

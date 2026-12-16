@@ -68,8 +68,8 @@ export function student(npc=false,colors=['#252439','#fff7e7','#ff9c19']){
  const bike=group(root),wheels=[]
  bike.scale.setScalar(.78)
  bike.visible=false
- if(!npc){
-  const frame=0x2799c2
+ if(!npc||npc==='cycle'){
+  const frame=npc?0xdba62b:0x2799c2
   function bar(y,z,y2,z2,c=frame,t=.056){
     let m=part(bike,c,0,(y+y2)/2,(z+z2)/2,t,Math.hypot(y-y2,z-z2),t)
     m.rotation.x=Math.atan2(z2-z,y2-y)
@@ -77,7 +77,7 @@ export function student(npc=false,colors=['#252439','#fff7e7','#ff9c19']){
   for(let s of [-1,1]){
     const wheel=group(bike,0,.433,s*.73);wheels.push(wheel)
     part(wheel,ink,0,0,0,1,1,1,-2).rotation.y=pi/2
-    for(let i=0;i<9;i++)part(wheel,0xd7d9d2,0,0,0,.023,.76,.015).rotation.x=pi*i/9
+    for(let i=0;i<9;i+=npc?3:1)part(wheel,0xd7d9d2,0,0,0,.023,.76,.015).rotation.x=pi*i/9
     bar(.43,s*.73,.54,0)
     bar(.43,s*.73,1.1,s==1?.1:-.54)
   }
@@ -132,7 +132,8 @@ export function student(npc=false,colors=['#252439','#fff7e7','#ff9c19']){
  const direction=new T.Vector3(),down=new T.Vector3(0,-1,0)
  function animate(t,speed,riding=false,jump=0,grade=0,air=null){
   const airborne=!!air?.mode,fast=airborne?Math.min(1,air.v.length()/42):0
-  shade.visible=!airborne
+  shade.visible=!airborne&&!air?.falling
+  shade.position.y=air?.onRoof?-.032:.013
   stride+=speed
   bike.visible=riding==='bike'
   ebike.visible=riding==='ebike'
@@ -144,8 +145,15 @@ export function student(npc=false,colors=['#252439','#fff7e7','#ff9c19']){
   rig.rotation.x=air?.anchor?Math.min(.48,fast*.7):0
   rig.rotation.z=air?.anchor?-.19:0
   if(airborne)rig.position.y=.16
+  if(air?.falling)jump=1
   head.rotation.x=airborne?-body.rotation.x*.7:0
   const wave=speed||jump?Math.sin(stride*4.27)*.65:0
+  // Lower the hips as the legs swing apart. Use the sole half-length
+  // and ankle radius in model units, then apply the rig scale once.
+  if(!airborne&&!riding&&!air?.falling){
+    const soleReach=.8955*Math.cos(wave)+.303*Math.abs(Math.sin(wave))
+    rig.position.y=Math.min(0,soleReach-.91)*rig.scale.y-(air?.onRoof?.04:0)
+  }
   body.position.y=.89+(wave?Math.abs(wave)*.049:Math.sin(t*2)*.012)
   head.rotation.y=.09*Math.sin(t*1.32)
   for(let i=0;i<2;i++){
@@ -153,7 +161,7 @@ export function student(npc=false,colors=['#252439','#fff7e7','#ff9c19']){
     arms[i].rotation.set(airborne?(air.anchor?-.56:.43+fast*1.87):riding?1.08:-wave*phase+(jump?.65:0),0,airborne?phase*(air.anchor?.49:.97-.63*fast):0)
     // E-bike riders rest their feet on the deck instead of pedalling.
     const scooter=riding==='ebike'
-    legs[i].rotation.x=air?.anchor?.29+phase*.53:airborne?-.4-fast*.56+phase*.32:scooter?.62:riding?.34+phase*.37*Math.sin(stride*2):wave*phase
+    legs[i].rotation.x=air?.anchor?.29+phase*.53:airborne?-.4-fast*.56+phase*.32:air?.falling?.24+phase*.39:scooter?.62:riding?.34+phase*.37*Math.sin(stride*2):wave*phase
     legs[i].position.y=.91+(scooter?.1:riding?.18+phase*Math.cos(stride*2)*.14:0)
   }
   // Each arm reaches along its own strand.
@@ -168,4 +176,37 @@ export function student(npc=false,colors=['#252439','#fff7e7','#ff9c19']){
   }
  }
  return {root,wrist,wrists,animate,colors:[hair,shirt,pack]}
+}
+
+// Small campus electric cart. Front faces local -Z like the player.
+export function shuttle(){
+ const root=group(scene),wheels=[],blue=0x245b88,glass=0x516975
+ const box=(...a)=>part(root,...a)
+ box(ink,0,.34,0,1.29,.19,2.68,.075)
+ box(white,0,.59,.04,1.41,.49,2.76,.14)
+ box(blue,0,.62,.04,1.43,.14,2.78,.044)
+ box(white,0,1.91,0,1.55,.13,2.97,.061)
+ box(blue,0,1.82,0,1.48,.08,2.9)
+ box(glass,0,1.3,-1.18,1.29,.99,.055).rotation.x=.19
+ box(white,0,.86,-1.28,1.39,.18,.27,.07)
+ for(const s of [-1,1]){
+   for(const z of [-1.18,.05,1.23])box(ink,s*.65,1.31,z,.062,1.08,.074).rotation.x=z<0?.19:0
+   box(0xfff4cc,s*.47,.71,-1.348,.32,.133,.052,.022)
+   box(0xb63327,s*.54,.66,1.434,.19,.18,.047)
+   for(const z of [-.91,.91]){
+     const wheel=group(root,s*.642,.257,z)
+     wheels.push(wheel)
+     part(wheel,0x27292b,0,0,0,.215,.52,.52,-1)
+     part(wheel,0xb6c0bb,s*.093,0,0,.064,.306,.306,-1)
+     part(wheel,ink,s*.125,0,0,.018,.19,.033)
+   }
+ }
+ for(const z of [-.12,.99]){
+   box(blue,0,1.07,z,1.2,.54,.16,.06)
+   box(ink,0,.86,z-.25,1.22,.14,.52,.049)
+   box(z>0?0xb86542:0x49658a,.31,1.19,z-.22,.41,.52,.27,.09)
+   box(skin,.31,1.57,z-.25,.33,.35,.34,.11)
+   box(ink,.31,1.71,z-.21,.35,.16,.36,.074)
+ }
+ return {root,animate(t,step){for(const wheel of wheels)wheel.rotation.x-=step/.257}}
 }

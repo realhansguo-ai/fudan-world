@@ -53,7 +53,7 @@ context.geojson 来自同一次 OSM 下载，仅保留校区周围约 140 米内
 
 本次地面视角参考 [Harvard Simulator](https://dev1niscool.github.io/harvard-simulator/) 的漫游体验，建筑细节参考 [FudanCampus](https://github.com/bennix/FudanCampus) 展示的校园画面。程序自行生成砖、窗、路面、树皮、枝叶和天空等材质。没有嵌入这两个项目的代码、原图或模型。
 
-- 复旦正门以 [OSM 节点 3067824433](https://www.openstreetmap.org/node/3067824433) 为中心，门柱、门楣、花格、牌匾、广场的尺寸和造型是目测近似。校名字样采用设备本地字体。
+- 复旦正门以 [OSM 节点 3067824433](https://www.openstreetmap.org/node/3067824433) 为中心，门柱、门楣、花格、牌匾、广场的尺寸和造型是目测近似。门楣「復旦大學」取自[复旦大学标识下载](https://www.fudan.edu.cn/fdbsxz/list.htm)中《校徽及中文校名全称横向组合规范》的中文校名矢量轮廓，按下表的正门照片估计四字大小、位置、漆色与凸起厚度。题字沿革见[复旦新闻网](https://news.fudan.edu.cn/2023/1227/c47a138808/page.htm)。仅用于场景中的校门还原。
 - 第四教学楼使用 [OSM 轮廓 244262924](https://www.openstreetmap.org/way/244262924)。快照与[复旦公布的修缮后外观](https://news.fudan.edu.cn/2025/0906/c31a146567/page.htm)均支持五层，本版修正了此前六层及整面外廊的误判。
 - 游览起点、光照、草坪围栏、灯具、停车位置、标牌与可行走区域按游戏体验布置。正门与老校门是不同的地标。建筑主要制作了外观，未还原室内。
 - 默认第一人称，F 切换人称，V 切换俯瞰，M 打开校园地图，B 上下自行车。骑车及保存角色装扮后会显示第三人称。

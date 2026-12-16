@@ -1,4 +1,5 @@
 import {dashboard} from './dashboard.mjs'
+import {estimatedPlayers} from '../visitor-count.js'
 
 const dayAt = ms => new Date(ms+8*3600000).toISOString().slice(0,10)
 const hash = async value => {
@@ -37,7 +38,8 @@ async function summary(db,now) {
     const day=dayAt(now-i*86400000)
     return {day,active:count(active,day),first:count(first,day),checks:count(checks,day)}
   })
-  return {played:all.results[0].played,stamps:stamps.results[0].n,days}
+  const {played}=all.results[0]
+  return {played,estimated:estimatedPlayers(played),stamps:stamps.results[0].n,days}
 }
 
 export default {

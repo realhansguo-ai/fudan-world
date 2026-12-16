@@ -13,7 +13,7 @@ export const profiles={
  52531398:{width:6.55,walk:2.48}
 }
 export const anchors={
- chair:[-236.88,206.89],fruit:[-149.74,188.2],store:[-182.65,185.57]
+ chair:[-236.88,206.89],fruit:[-149.74,188.2],store:[-175.75,186.35]
 }
 export const axes=[]
 for(const f of features){

@@ -6,7 +6,8 @@ import {tours,start,stops,localName,groundHeight} from './layout.js'
 import * as T from './vendor/three.module.min.js'
 import {scene,cycleLight,camera,renderer,pi,followSun,atmosphere,clear,setLight,lightIndex,setBrightness,shadowQuality,viewDistance,viewScale} from './scene.js'
 import {setTreeDetail,setGrass} from './landscape.js'
-import {student} from './avatar.js'
+import {student,shuttle} from './avatar.js'
+import {makeRoutes,advance} from './traffic.js'
 import {settings,schema,update as change,onSettings,needsReload,reset as resetSettings} from './settings.js'
 const $=id=>document.getElementById(id)
 const icons={
@@ -50,35 +51,56 @@ halo.rotation.x=core.rotation.x=-pi/2
 marker.add(halo,core);marker.visible=false;scene.add(marker)
 pos.set(start[0],.04,start[1])
 player.root.rotation.y=.22
-// Walkers pace back and forth along a straight route. The first eight are
-// placed by hand; the rest are found near landmarks and teaching buildings,
-// on routes whose whole length is open walking ground.
-const routes=[[-15,134.4,1,0],[14,133.7,-1,0],[28,145,1,0],[-24,146,-1,0],[-17,52,1,0],[14,53,-1,0],[-608,106,1,0],[-500,173,0,1]]
- .map(([x,z,dx,dz])=>({x,z,dx,dz}))
-{
- let seed=4242
- const rnd=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
- const sites=[...stops,...tours.flat()].map(([,x,z])=>[x,z])
- for(let k=0;routes.length<32&&k<2400;k++){
-   const [sx,sz]=sites[k%sites.length]
-   const a=rnd()*pi*2,r=4+rnd()*18,x=sx+Math.cos(a)*r,z=sz+Math.sin(a)*r
-   const heading=rnd()*pi,dx=Math.cos(heading),dz=Math.sin(heading)
-   let open=true
-   for(let t=-5.6;t<=5.6&&open;t+=.4)open=clear(x+dx*t,z+dz*t,'walk',.55)&&!roofAt(x+dx*t,z+dz*t,.3)
-   if(open&&routes.every(o=>Math.hypot(o.x-x,o.z-z)>12))routes.push({x,z,dx,dz})
+// Keep the NPC setting as a hard cap on visible actors across the campus.
+const routes=makeRoutes()
+const actors={walk:[],cycle:[],shuttle:[]}
+function streetLife(t,dt){
+ const near=[],range=105*viewScale(),population=settings.npcs
+ for(const route of routes){
+   if(!population)break
+   if(Math.abs(route.x-pos.x)>range+route.len/2+4||Math.abs(route.z-pos.z)>range+route.len/2+4)continue
+   const q=advance(route,dt,pos)
+   const d=Math.hypot(q.x-pos.x,q.z-pos.z,pos.y*.42)
+   if(d<range)near.push({route,q,d:d-(route.shown?6:0)})
  }
-}
-const people=[]
-function walker(i){
- const npc=student(true,['#412922',['#ffb198','#f9ebdb','#689bea','#ffdc62','#57967b','#df4535'][i%6],['#485472','#b48758','#943c24','#2a2a33'][i%4]])
- npc.root.scale.setScalar(.96+(i%4)*.023)
- return {npc,...routes[i]}
-}
-// Build walkers on demand and hide the ones over the chosen count.
-function crowd(count){
- count=Math.min(count,routes.length)
- while(people.length<count)people.push(walker(people.length))
- people.forEach((p,i)=>p.active=i<count)
+ near.sort((a,b)=>a.d-b.d)
+ const used={walk:0,cycle:0,shuttle:0}
+ let total=0
+ for(const {route,q} of near){
+   if(total>=population)break
+   const kind=route.kind,n=used[kind],pool=actors[kind]
+   if(kind==='shuttle'&&n>=2||kind==='cycle'&&n>=Math.ceil(population*.38))continue
+   // Retain each actor on its own route while in view.
+   let actor=pool.find(a=>a.route===route)
+   if(!actor)actor=pool.find(a=>!a.route)
+   if(!actor){
+     const i=pool.length+(kind==='cycle'?3:0)
+     const npc=kind==='shuttle'?shuttle():student(kind,[
+       ['#312b2b','#412922','#231f2d'][i%3],
+       ['#ffb198','#f9ebdb','#689bea','#ffdc62','#57967b','#ae3a31'][i%6],
+       ['#485472','#b48758','#943c24','#2a2a33'][i%4]])
+     if(kind!=='shuttle')npc.root.scale.setScalar(.94+(i%4)*.031)
+     actor={npc};pool.push(actor)
+   }
+   used[kind]++;total++
+   actor.route=route;actor.visible=true
+   const npc=actor.npc
+   npc.root.visible=true
+   npc.root.position.set(q.x,.04+groundHeight(q.x,q.z),q.z)
+   npc.root.rotation.y=Math.atan2(-q.dx,-q.dz)
+   const grade=groundHeight(q.x+q.dx*.5,q.z+q.dz*.5)-groundHeight(q.x-q.dx*.5,q.z-q.dz*.5)
+   npc.root.rotation.order='YXZ'
+   npc.root.rotation.x=Math.atan(grade)
+   npc.animate(t,route.speed*dt,kind==='cycle'?'bike':false)
+ }
+ for(const pool of Object.values(actors))for(const actor of pool){
+   if(!actor.visible){
+     actor.npc.root.visible=false
+     if(actor.route)actor.route.shown=false
+     actor.route=null
+   }else actor.route.shown=true
+   actor.visible=false
+ }
 }
 function resize(){
  camera.aspect=innerWidth/innerHeight
@@ -96,13 +118,15 @@ const origins=[
  [5,-538.5,270.46,.218,-.08,54],
  [7,-398,73.2,.031,-.25,65],
  [8,-155.51,124,.031,-.146,61],
- ...tours.flat().filter(([title,,,,,,source])=>source==='实景参考'&&!/第四|立人/.test(title))
+ ...tours.flat().filter(([title,,,,,,source])=>source==='实景参考'&&!/第四|立人/.test(title)),
+ ['光华楼屋顶',15.3,11.6,2.34,.52,73,'roof'],
+ ['三教屋顶',-155,172,-.735,-.076,76,'roof']
 ]
 let firstPerson=settings.firstPerson,origin=0,zoom=0
 function selectOrigin(step){
  origin=(origin+step+origins.length)%origins.length
  const [index,x,z,angle]=origins[origin]
- pos.set(x,.04,z);yaw=angle
+ pos.set(x,.04+(origins[origin][6]==='roof'?roofAt(x,z):groundHeight(x,z)),z);yaw=angle
  $('origin').textContent=typeof index==='string'?index:stops[index][0]
 }
 selectOrigin(0)
@@ -122,14 +146,14 @@ let swingOffset=0
 function view(){
  camera.userData.leafClearance=0
  const speed=air.mode?Math.min(1,air.v.length()/90):0
- const high=aerial?1:air.mode?Math.min(1,Math.max(0,pos.y/85)):0
+ const high=aerial?1:T.MathUtils.clamp(pos.y/85,0,1)
  scene.fog.near=(88+172*high)*viewScale();scene.fog.far=(425+180*high)*viewScale()
  if(!dressing&&!aerial&&(!playing||firstPerson&&!riding)){
   const [,,,angle,tilt,fov]=origins[origin]
   marker.visible=player.root.visible=false
   camera.near=.066
   camera.fov=playing?(portrait()?78:Math.max(49,Math.min(64,2*Math.atan(1.055/camera.aspect)*180/pi)))+zoom:portrait()?Math.min(105,fov+36):fov
-  camera.position.set(pos.x,playing?1.62+pos.y+height:pos.y+1.62,pos.z)
+  camera.position.set(pos.x,pos.y+1.62,pos.z)
   camera.rotation.set(playing?-pitch:-tilt,playing?yaw:angle,0,'YXZ')
   if(air.mode){camera.fov+=speed*11;camera.near=air.anchor?.09:.09+high*.94}
   if(air.mode)camera.userData.leafClearance=1.8
@@ -158,11 +182,11 @@ function view(){
    const limit=dist
    for(let i=.45;i<limit;i+=.23){
     const x=pos.x+i*Math.sin(angle)*Math.cos(tilt),z=pos.z+i*Math.cos(angle)*Math.cos(tilt)
-    if(air.mode?roofAt(x,z,.25)>pos.y+1.35+i*Math.sin(tilt):!clear(x,z,"camera")){
+    if((air.mode||air.onRoof||air.falling)?roofAt(x,z,.25)>pos.y+1.35+i*Math.sin(tilt):!clear(x,z,"camera")){
       dist=Math.max(.34,i-.14);break
     }
    }
-   y=pos.y+(air.mode?1.54+Math.sin(tilt)*dist:Math.max(.42,Math.min(2.98,1.32+.19*dist)+height*.55+Math.sin(tilt)*dist))
+   y=pos.y+(air.mode?1.54+Math.sin(tilt)*dist:Math.max(.42,Math.min(2.98,1.32+.19*dist)+Math.sin(tilt)*dist))
    if(air.mode){
      camera.near=Math.min(dist*.36,.21+high*1.65)
      camera.userData.leafClearance=dist+.45
@@ -196,17 +220,7 @@ function frame(ms){
  if(preview&&homeFrame===preview){requestAnimationFrame(frame);return}
  homeFrame=preview
  update(dt,t)
- people.forEach(({npc,x,z,dx,dz,active},i)=>{
-   // Skip walkers that are off or too far away to see.
-   const near=active&&Math.hypot(camera.position.x-x,camera.position.z-z)<150*viewScale()
-   npc.root.visible=near
-   if(!near)return
-   const phase=t*.14+i*.15,delta=Math.sin(phase)*5,heading=Math.sign(Math.cos(phase))||1
-   npc.root.position.set(x+dx*delta,0,z+dz*delta)
-   npc.root.rotation.y=Math.atan2(-dx*heading,-dz*heading)
-   npc.root.position.y=.04+groundHeight(npc.root.position.x,npc.root.position.z)
-   npc.animate(t,Math.abs(Math.cos(phase))*.84*dt)
- })
+ streetLife(t,playing&&!panel.open?dt:0)
  if(playing&&t-lastRadar>.08){
   radar(pos,yaw,found)
   lastRadar=t
@@ -217,7 +231,7 @@ function frame(ms){
  requestAnimationFrame(frame)
 }
 const panel=$('panel'),held=new Set()
-let dragging=null,stickX=0,stickY=0,walking=0,height=0,velocity=0,toastTimer,mouseButtons=0
+let dragging=null,stickX=0,stickY=0,walking=0,toastTimer,mouseButtons=0
 const grips={left:new Set(),right:new Set()}
 function load(key,fallback){
  try{return JSON.parse(localStorage.getItem('fudan.'+key))??fallback}catch{return fallback}
@@ -338,7 +352,8 @@ function mount(state){
  $('jump').hidden=!!riding
 }
 function toggleBike(kind='bike'){
- if(air.mode||height>0)return
+ if(air.mode||air.falling)return
+ if(air.onRoof)return notice('请在地面骑车')
  mount(riding===kind?false:kind)
  pitch=riding?.09:firstPerson?-.06:.09
  if(riding==='ebike'){tone(520);tone(780,.07);tone(1170,.14)}
@@ -346,9 +361,9 @@ function toggleBike(kind='bike'){
  notice(riding==='ebike'?'已骑上电动车 · Shift 加速 · 按 N 下车':riding?'已骑上单车 · 按 B 或点单车图标下车':'已切换为步行')
 }
 function jump(){
- if(!air.mode&&height===0&&!riding){velocity=3.28;tone(410,0,.18)}
+ if(!riding&&air.jump())tone(410,0,.18)
 }
-function play(on){
+function play(on,fromMap=false){
  release()
  air.reset()
  setAerial(false)
@@ -357,10 +372,11 @@ function play(on){
  $('home').hidden=$('haze').hidden=on
  $('hud').hidden=!on
  $('toast').style.opacity=0
- mount(false);velocity=height=yaw=0
+ mount(false);yaw=0
  distance=6.2;zoom=0
  selectOrigin(0)
- pitch=firstPerson?origins[origin][4]:.065
+ if(on&&!fromMap&&origins[origin][6]==='roof')air.reset(true)
+ pitch=firstPerson?origins[origin][4]:air.onRoof?.26:.065
  player.root.rotation.y=on?yaw:.22
  $('place').textContent='邯郸校区'
  if(on){tone(440);tone(554,.12);tone(660,.24)}
@@ -396,17 +412,19 @@ function discover(t){
    if(!playing)return
    const d=Math.hypot(pos.x-x,pos.z-z)
    if(d<nearest&&!locationName.endsWith(" · 观察点")){nearest=d;place=name}
-   if(!air.mode&&d<2.85&&!found.has(i)){
+   if(!air.mode&&!air.onRoof&&!air.falling&&d<2.85&&!found.has(i)){
     found.add(i);save('visited',[...found]);progress();m.visible=false
     notice((found.size===stops.length?'全部地标已集齐！':'打卡成功 · ')+name+'\n'+info)
     ;[523,659,784,1046].forEach((f,j)=>tone(f,j*.1,.63))
    }
  })
  if(playing&&selected)place=selected.name
+ if(air.onRoof&&!air.falling)place+=' · 屋顶 '+Math.round(pos.y)+' m'
+ $('hud').classList.toggle('rooftop',air.onRoof)
  if($('place').textContent!==place)$('place').textContent=place
 }
 function travel(i){
- close();play(true)
+ close();play(true,true)
  const [name,x,z,,angle]=stops[i]
  pitch=firstPerson?([-.32,-.469,-.139,-.17,-.072,-.145,-.164,-.275,-.143][i]??-.1):.065
  yaw=player.root.rotation.y=angle
@@ -416,7 +434,7 @@ function travel(i){
 }
 function showMap(){
  mapView(pos,yaw,found,travel,([x,z],name,angle,tilt)=>{
-   close();play(true)
+   close();play(true,true)
    pitch=firstPerson?(tilt??-.05):.065
    pos.set(x,.04,z)
    yaw=player.root.rotation.y=angle
@@ -453,6 +471,7 @@ function airStatus(mode){
    pitch=firstPerson?-.06:.09
  }
  if(!mode)swingOffset=0
+ if(!mode&&air.onRoof)notice('已落在屋顶 · 跳跃可越过矮墙')
  airUI=!!mode
  const flying=mode==='flight'
  $('hud').classList.toggle('flying',flying)
@@ -477,7 +496,6 @@ let airUI=false
 function prepare(){
  if(aerial)setAerial(false)
  if(riding)mount(false)
- pos.y+=height;velocity=height=0
 }
 function flight(){
  prepare()
@@ -627,7 +645,8 @@ function update(dt,t){
     // the signed grade ahead, with a bounded response at a stair edge.
     const ux=(x*Math.cos(yaw)+z*Math.sin(yaw))/len,uz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len
     const x0=pos.x,z0=pos.z,y0=groundHeight(x0,z0)
-    const slope=T.MathUtils.clamp((groundHeight(x0+ux*.65,z0+uz*.65)-y0)/.65,-.35,.42)
+    const rise=air.onRoof?(roofAt(x0+ux*.65,z0+uz*.65)||pos.y)-pos.y:groundHeight(x0+ux*.65,z0+uz*.65)-y0
+    const slope=T.MathUtils.clamp(rise/.65,-.35,.42)
     // Metres per second: e-bike 9.5 (13.5 with Shift, about 49 km/h),
     // bicycle 4.6, running 3.95, walking 1.53. Motors barely slow uphill.
     const fast=down('ShiftLeft','ShiftRight')
@@ -637,22 +656,12 @@ function update(dt,t){
     const dx=ux*scale,dz=uz*scale
     let dir=Math.atan2(-dx,-dz)-player.root.rotation.y
     player.root.rotation.y+=Math.atan2(Math.sin(dir),Math.cos(dir))*Math.min(1,dt*16)
-    let slices=Math.ceil(Math.hypot(dx,dz)/.21)
-    for(let j=0;j<slices;j++){
-     const y=groundHeight(pos.x,pos.z)
-     if(clear(pos.x+dx/slices,pos.z)&&Math.abs(groundHeight(pos.x+dx/slices,pos.z)-y)<.34)pos.x+=dx/slices
-     if(clear(pos.x,pos.z+dz/slices)&&Math.abs(groundHeight(pos.x,pos.z+dz/slices)-y)<.34)pos.z+=dz/slices
-    }
-    step=Math.hypot(pos.x-x0,pos.z-z0,groundHeight(pos.x,pos.z)-y0)
+    step=air.walk(dt,dx,dz)
     walking+=step
-    if(!riding&&height===0&&walking>.736){tone(104,0,.093,.04);walking%=.736}
-  }
-  velocity-=dt*9.81
-  height=Math.max(0,height+velocity*dt)
-  if(!height)velocity=0
+    if(!riding&&!air.falling&&walking>.736){tone(104,0,.093,.04);walking%=.736}
+  }else air.walk(dt,0,0)
   }
  }
- if(!air.mode)pos.y=.04+groundHeight(pos.x,pos.z)
  let grade=0
  if(riding){
    const a=player.root.rotation.y,dx=.57*Math.sin(a),dz=.57*Math.cos(a)
@@ -660,7 +669,7 @@ function update(dt,t){
    grade=T.MathUtils.clamp(Math.atan2(front-rear,1.14),-.4,.4)
    pos.y+=T.MathUtils.clamp(.5*(front+rear)-pos.y+.04,-.055,.08)
  }
- player.animate(t,step,riding,height,grade,air)
+ player.animate(t,step,riding,0,grade,air)
  discover(t)
  guests?.tick(pos,playing&&!air.mode&&!air.falling&&!air.onRoof&&pos.y-groundHeight(pos.x,pos.z)<.5,playing&&!panel.open,activeInput)
 }
@@ -684,7 +693,6 @@ function renderPrefs(){
      seg.className='seg';seg.setAttribute('role','radiogroup');seg.setAttribute('aria-label',item.label)
      for(const [value,text] of item.choices){
        const b=document.createElement('button'),on=settings[item.key]===value
-       if(item.key==='npcs'&&value>routes.length)continue
        b.textContent=text;b.classList.toggle('selected',on)
        b.setAttribute('role','radio');b.setAttribute('aria-checked',on)
        // "Custom" is reached by changing a single option, not chosen directly.
@@ -729,7 +737,6 @@ onSettings((s,changed)=>{
  if(has('distance'))viewDistance(s.distance)
  if(has('trees'))setTreeDetail(s.trees)
  if(has('grass'))setGrass(s.grass)
- if(has('npcs'))crowd(s.npcs)
  if(has('hints'))document.body.classList.toggle('nohints',!s.hints)
  if(has('sound')&&s.sound!==sound)applySound(s.sound)
  if(changed&&'firstPerson' in changed&&s.firstPerson!==firstPerson&&playing)toggleFirst()

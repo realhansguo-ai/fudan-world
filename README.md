@@ -18,11 +18,13 @@ Open the game in a WebGL 2 browser and select **开始漫游 Play**. The menus a
 | Run and jump · 奔跑和跳跃 | Shift, Space |
 | Ride a bike or an e-bike · 骑单车、电动车 | B, N (Shift for full speed on the e-bike) |
 | Fly or land · 飞行或降落 | G |
-| Climb, descend, boost · 上升、下降、加速 | Space, C, Shift. Hold W and look down to dive or up to climb; descending onto open ground lands |
+| Climb, descend, boost · 上升、下降、加速 | Space, C, Shift. Hold W and look down to dive or up to climb; descending onto a roof or open ground lands |
 | Swing from a building or tree · 摆荡 | Hold the left mouse button (or Q) for a left-hand web, the right button (or E) for a right-hand web, both for two webs. Releasing one drops that web; releasing both flings you into a glide |
 | Change camera or see the campus from above · 切换视角、俯瞰 | F, V |
 | Map and lighting · 地图和光照 | M, L |
 | Settings: resolution, quality, view distance, NPCs, controls, sound · 设置 | O or the gear button |
+
+从默认正门起点点一次左箭头可直接前往三教屋顶，点两次可从光华楼屋顶出发。漫游中飞到楼顶上方按 G 或按住 C 降落，按空格跃过矮墙，按 F 查看第三人称。离开屋面后会按重力下落。屋面设备和校园内的行人、骑车学生、接驳车路线均为模拟。
 
 ## Run locally · 本地运行
 
@@ -42,6 +44,7 @@ The world uses a local coordinate system in metres. Its 369 building outlines in
 
 ```sh
 node gis/check-world.mjs
+node gis/check-roofs.mjs
 node gis/check-precincts.mjs
 node gis/check-buildings.mjs
 node gis/check-avenues.mjs
@@ -58,7 +61,7 @@ An independent project by [realhansguo-ai](https://github.com/realhansguo-ai). N
 
 ## 复旦访客簿
 
-在线版首页显示自统计上线以来累计游玩人数。点击人数可前往正门，靠近后点击「正门签到」或按 R，确认签到即可保存带编号的纪念卡。正门金色地标仍按原规则在本地收集，两种进度相互独立。
+在线版首页显示估算的累计游玩人数，包含早期估算的 226 人和此后新增的去重访客。点击人数可前往正门，靠近后点击「正门签到」或按 R，确认签到即可保存带编号的纪念卡。正门金色地标仍按原规则在本地收集，两种进度相互独立。
 
 活跃操作累计满 15 秒后按浏览器去重，后台标签页、弹窗和长时间静止不计时。可在访客簿中关闭自动统计。主动签到单独计算，沿用同一个随机浏览器编号。更换浏览器或清除站点数据可能重复计数。离线版不向访客服务发请求。
 

@@ -135,8 +135,8 @@ dialog:has(#campus:not([hidden])){width:min(92vw,920px,calc(88vh + 270px));max-w
 #boost,#descend{display:none}
 #flight.active,#web.active{background:#bbf1ff;color:#093557}
 #gear button.pressed{background:#e4f9ff;color:#19435e}
-@media(min-width:961px) and (pointer:fine){.keys{display:block;left:43%}}
-@media(min-width:961px) and (max-width:1200px){.keys{left:40%;font-size:13px;padding:12px}}
+@media(min-width:961px) and (pointer:fine){.keys{display:block;left:clamp(299px,calc(50% - 158px),43%)}}
+@media(min-width:961px) and (max-width:1200px){.keys{left:31%;font-size:12px;padding:11px}}
 @media(max-width:960px),(pointer:coarse){
  #gear{gap:9px}
  #boost,#descend{display:flex}
@@ -198,6 +198,13 @@ dialog:has(#prefs:not([hidden])){max-width:min(94vw,600px);max-height:88vh;overf
 .contact a{color:var(--blue);font-weight:600;text-decoration:none;margin-left:4px}
 .contact a:hover{text-decoration:underline}
 .contact a+a::before{content:'·';color:#9aa3b5;margin:0 8px 0 0}
+
+.roofHint,.rooftop .roadHint,.rooftop #bike,.rooftop #ebike{display:none}
+.rooftop .roofHint{display:inline}
+.keys span kbd:first-child{margin-left:10px}
+@media(min-width:961px) and (max-width:1230px) and (pointer:fine){
+ .keys{left:50%;bottom:calc(4% + 60px)}
+}
 
 /* Visitor book */
 #guestTotal,#guestButton{position:absolute;left:50%;translate:-50% 0;white-space:nowrap;padding:9px 17px;font-size:14px;letter-spacing:.04em}

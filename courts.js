@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js'
 import {arcadeRing} from './layout.js'
 import {anchors} from './avenues.js'
+import {roofPanel} from './air.js'
 
 // Fixed architectural features. Build the silhouettes in stone/bronze,
 // using the recorded site points and the documented pedestal heights.
@@ -235,9 +236,11 @@ export function studentMarket({scene,Surface,api,shell,front,edges,word,detail,p
 // inside the enclosing teaching block.
 export function familyStore(api,front){
  const [x,z]=anchors.store,a=Math.PI/2+.031,f=front(x,z,a),P=f.piece
- api.block(x,z,5.49,10.68)
+ // Include the projecting display cases, leaving the covered walkway open.
+ api.block(...f.point(0,.16),5.95,10.94)
  P(0,0,1.68,10.54,3.37,5.19,0xf1efe8)
  P(0,0,3.481,10.99,.26,5.78,0x687271)
+ roofPanel(x,z,a,10.99,5.78,3.611)
  for(const s of [-1,1]){
    P(0,2.7*s,2.948,10.75,.73,.258,0xf7f7ed)
    P(0,2.85*s,3.23,10.78,.164,.064,0x2f965e)
@@ -246,28 +249,38 @@ export function familyStore(api,front){
  }
  // East entrance, projecting eaves and north/south end windows.
  P(0,3.47,3.456,10.85,.18,1.79,0xf4f0e3)
+ roofPanel(...f.point(0,3.47),a,10.85,1.79,3.546)
  for(const s of [-1,1]){
    P(s*5.24,3.9,1.71,.115,3.42,.12,0x7e8787)
+   api.block(...f.point(s*5.24,3.9),.13,.13)
    P(s*5.32,0,1.68,.076,1.77,4.46,0x304c5b)
    for(let j=-2;j<=2;j++)P(s*5.38,j*.91,1.68,.073,1.87,.059,0xadb7b5)
    P(s*5.36,.16,2.99,.13,.66,5.98,0xf8f6ed)
    P(s*5.46,.16,3.23,.058,.17,6,0x2f965e)
    P(s*5.46,.16,2.7,.058,.115,6,0x1265a5)
-   P(s*1.17,2.83,1.34,.12,2.63,.16,0xd6daca)
-   P(s*.98,2.94,1.62,.28,1.74,.08,0x597977)
+   P(s*1.17,2.81,1.31,.12,2.55,.31,0xd6daca)
+   P(s*.98,2.716,1.62,.24,1.74,.08,0x597977)
  }
  const [u,v]=f.point(0,2.9)
  api.sign('全家 FamilyMart',u,2.935,v,3.61,.36,'#145aa3','sans-serif').rotation.y=a
  P(0,2.62,1.3,10.36,2.51,.064,0x39525b)
- for(let i=-4;i<=4;i++)P(i*1.135,2.69,1.32,.067,2.55,.104,0xe1e5df)
+ P(0,2.69,1.32,.067,2.55,.072,0xe1e5df)
+ // The transom stops above the stock. Keep the posts outside both bays.
  for(const s of [-1,1]){
-   P(2.85*s,2.79,.185,4.47,.28,.13,0x7a837c)
+   const mid=3.13*s
+   P(5.09*s,2.81,1.31,.12,2.55,.31,0xd6daca)
+   P(mid,2.79,1.56,3.8,.065,.25,0xe1e5df)
+   for(let i=-1;i<=1;i++)P(mid+i*.95,2.69,2.084,.057,.983,.072,0xe1e5df)
+   P(mid,2.8,.175,3.8,.337,.29,0x7a837c)
    for(let j=0;j<3;j++){
      const y=.38+j*.395
-     P(s*2.88,2.736,y,3.72,.073,.171,0xebe2cf)
-     for(let k=0;k<17;k++)P((1.2+k*.206)*s,2.73,y+.157,.144,.247,.098,[0x5b928e,0xd1b373,0xa9604d,0xf8ebca][(k+j)%4])
+     P(mid,2.8,y,3.8,.073,.29,0xebe2cf)
+     for(let k=0;k<17;k++){
+       const u=mid+s*(k-8)*.2125
+       P(u,2.787,y+(.073+.247)/2,.144,.247,.144,[0x5b928e,0xd1b373,0xa9604d,0xf8ebca][(k+j)%4])
+     }
    }
-   P(s*.13,2.76,1.12,.036,.56,.073,0xb9c2bc)
-   P(s*2.91,2.739,2.214,3.87,.064,.083,0xfff4ce)
+   P(s*.13,2.704,1.12,.036,.56,.104,0xb9c2bc)
+   P(mid,2.78,2.214,3.8,.064,.083,0xfff4ce)
  }
 }

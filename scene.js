@@ -230,11 +230,19 @@ function canPlant(x,z){
  if(x>-653&&x<-506&&z>45&&z<186)return false
  return !reserved(x,z)&&clear(x,z,'plant',2.1)&&inCampus(x,z)
 }
+const groves=new Map()
 function plant(x,z){
  if(!canPlant(x,z))return
  const scale=range(.78,1.2)
  // Leave the auditorium steps and the clinic ambulance entrance clear.
  if((Math.abs(x+471.7)<6.8&&z>65&&z<78)||(Math.abs(x-139)<4.8&&z>222&&z<233))return
+ // Thin only inferred trees, preserving mapped avenues and gardens.
+ const i=Math.floor(x/9),j=Math.floor(z/9)
+ for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+   const q=groves.get(a*8192+b)
+   if(q&&Math.hypot(q.x-x,q.z-z)<8.8)return
+ }
+ groves.set(i*8192+j,{x,z})
  tree(x,z,scale)
 }
 for(const {path,width,link,section} of roads){
@@ -251,7 +259,7 @@ for(const {path,width,link,section} of roads){
   }
  }
 }
-for(let j=0;j<2600;j++)plant(range(-1000,492),range(-570,1010))
+for(let j=0;j<1700;j++)plant(range(-1000,492),range(-570,1010))
 for(const [x,z] of [[-633,111],[-581,96],[-627,139],[-568,128],[-558,171],[-551,201],[-627,184],[-555,266],[-534,270],[-469,282],[-439,249],[-441,296],[-509,280],[-553,164]]){
  if(!reserved(x,z)&&clear(x,z,'walk',1))tree(x,z,range(.83,1.25))
 }

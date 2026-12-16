@@ -4,6 +4,7 @@ import {features,campus,clear,groundHeight,roads,inCampus,inside} from '../layou
 import {features as main} from '../main-campus/campus-data.js'
 import {gatehouses,fences} from '../network.js'
 import {anchors} from '../avenues.js'
+import {familyStore} from '../courts.js'
 import {fields} from '../fields.js'
 import {units} from '../precincts.js'
 import {outerPlans} from '../outer.js'
@@ -28,7 +29,37 @@ for(const [x,z] of gatehouses){
 assert.equal(fields.filter(f=>f.track).length,1)
 assert.equal(fences.filter(f=>f.type==='pitch').length,6)
 assert.ok(roads.find(r=>r.id===176802614).width<4)
-assert.ok(anchors.store[0]<-180)
+// The shop belongs west of the sculpture, in the open courtyard. Test the
+// actual rotated parts, not just the pin (which used to sit inside Building 2).
+assert.ok(anchors.store[0]<anchors.fruit[0])
+{
+ const parts=[]
+ familyStore({block(){},sign:()=>({rotation:{}})},(x,z,a)=>{
+   const c=Math.cos(a),s=Math.sin(a)
+   const point=(u,d)=>[x+u*c+d*s,z-u*s+d*c]
+   function piece(u,d,y,w,h,t){
+     for(const i of [-1,1])for(const j of [-1,1]){
+       const [px,pz]=point(u+i*w/2,d+j*t/2)
+       assert.ok(clear(px,pz,'camera',1),'store overlaps a teaching building')
+     }
+     parts.push({u,d,y,w,h,t})
+   }
+   return {point,piece}
+ })
+ assert.ok(Math.abs(roofAt(...anchors.store)-3.611)<1e-6)
+ const goods=parts.filter(p=>p.h===.247&&p.w===.144)
+ assert.equal(goods.length,102)
+ const shelves=parts.filter(p=>p.h===.073)
+ assert.equal(shelves.length,6)
+ for(const b of shelves){
+   const row=goods.filter(p=>Math.abs(p.u-b.u)<=(b.w-p.w)/2&&
+     Math.abs(p.d-b.d)<=(b.t-p.t)/2&&Math.abs(p.y-b.y-(p.h+b.h)/2)<1e-6)
+   assert.equal(row.length,17)
+   for(const p of row)assert.ok(!parts.some(q=>p!==q&&
+     Math.abs(p.u-q.u)<(p.w+q.w)/2-1e-6&&Math.abs(p.d-q.d)<(p.t+q.t)/2-1e-6&&
+     Math.abs(p.y-q.y)<(p.h+q.h)/2-1e-6),'packaging intersects the storefront')
+ }
+}
 assert.ok(entries.get(-286).parts[0][0][0][1]>430)
 for(const [id,n] of [[14884526,13],[14884527,4],[729110439,5],[302928372,4],[369194005,2],[72259335,3]]){
  assert.equal(entries.get(id).levels,n)
@@ -96,9 +127,9 @@ air.fly();run(10)
 assert.ok(!air.mode&&clear(p.x,p.z))
 p.set(-232.77,groundHeight(-232.77,315)+.04,315)
 branch(-238,281,16)
-air.web(true,0,0);run(.85)
+air.web('left',true,0,0);run(.85)
 assert.ok(air.anchor&&p.y>5)
-air.web(false);const z=p.z;run(.25)
+air.web('left',false);const z=p.z;run(.25)
 assert.ok(air.mode==='coast'&&p.z<z)
 run(9);assert.ok(!air.mode&&clear(p.x,p.z))
 console.log(list.length,'outlines,',directory.length,'destinations, flight, wall, swing and landing OK')

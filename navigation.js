@@ -1,4 +1,5 @@
 import {paintGround} from './paving.js'
+import {anchors} from './avenues.js'
 import {directory,approach,areaTour} from './directory.js'
 import {units,centres,zones} from './precincts.js'
 import {bridge} from './relief.js'
@@ -95,7 +96,7 @@ export function radar(pos,angle,found){
 // Opposite entrances share the same walkable courtyard. Keep map pins
 // on their respective buildings, independently of the viewer positions.
 const pins={
- '本部学生超市':[-78,258],'主席像':[-236.88,206.89],'硕果':[-149.74,188.2],'三教全家':[-182.65,185.57],
+ '本部学生超市':[-78,258],'主席像':[-236.88,206.89],'硕果':[-149.74,188.2],'三教全家':anchors.store,
  '校训墙':[-363.76,154],'望道园':[-311,260.4],
  '第二教学楼':[-151,222],'第三教学楼':[-160,170],
  '第五教学楼':[-241,450],'第六教学楼':[-245,505],

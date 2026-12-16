@@ -1,9 +1,8 @@
-import {roof as registerRoof} from './air.js'
+import {roof as registerRoof,roofPanel,roofTriangle} from './air.js'
 import {survey} from './survey.js'
 import {fourth,ramp} from './relief.js'
 import {registerSteps} from './layout.js'
 import * as T from './vendor/three.module.min.js'
-import {aerial} from './landscape.js'
 
 // Edges are one-based in the local snapshot, counted from the first node.
 // Only substitute the photographed frontage. Retain the full footprint for every other face.
@@ -28,13 +27,18 @@ export function landmarks(scene,api,front,Surface,bricks){
    block(x,z,w,h||d)
  }
  function vertex(f,u,d,y){const [x,z]=f.point(u,d);return [x,y,z]}
- function patch(mesh,f,pts,c,tw=1,th=1){
+ function patch(mesh,f,pts,c,tw=1,th=1,walkable=false){
    const [a,b,l,r]=pts.map(p=>vertex(f,...p))
+   if(mesh===tile||walkable){
+     roofTriangle(a,b,l)
+     if(r)roofTriangle(l,b,r)
+   }
    mesh.triangle(a,b,l,c,[0,0,tw,0,0,th])
    if(r)mesh.triangle(l,b,r,c,[0,th,tw,0,tw,th])
  }
  // A high pitched roof can have either a straight gable or a clipped hip.
  function roof(f,u,d,y,w,depth,rise,hip=0){
+   roofPanel(...f.point(u,d),f.angle,w,depth,y,rise,hip)
    const a=u-w/2,b=u+w/2,run=Math.hypot(depth/2,rise)
    for(let s of [-1,1]){
      const e=d+s*depth/2
@@ -76,7 +80,7 @@ export function landmarks(scene,api,front,Surface,bricks){
  // South hall. Paired red timber windows, grey cornice, a hipped end
  // with an exposed triangular vent, and two return flights off the lawn.
  const H=hall.piece
- registerRoof([[[-23.8,0],[23.8,0],[23.8,-20.3],[-23.8,-20.3],[-23.8,0]].map(t=>hall.point(...t))],15.33)
+ registerRoof([[[-23.8,0],[23.8,0],[23.8,-20.3],[-23.8,-20.3],[-23.8,0]].map(t=>hall.point(...t))],10.13)
  roof(hall,0,-10.04,10.13,48.52,21.14,5.1,5.24)
  H(0,.01,4.95,47.28,9.86,.15,0xe7e6e1)
  for(const [y,h,d,c] of [[.39,.78,.27,0xb2aaa0],[9.17,.17,.42,0xbabbb6],[9.47,.49,.38,white],[9.78,.11,.56,0x8e8b81],[9.968,.19,.82,ivory],[10.09,.107,1.12,wood]])H(0,.1,y,47.57,h,d,c)
@@ -183,7 +187,7 @@ export function landmarks(scene,api,front,Surface,bricks){
      H(u,d+sign*(l/2-.065),y+.48,w,.87,.15,0x585957)
    }
    const ring=[[-1,-1],[-1,1],[1,1],[1,-1],[-1,-1]].map(([x,z])=>hall.point(u+x*w/2,d+z*l/2))
-   registerRoof([ring],y+.87)
+   registerRoof([ring],y+.222)
  }
  theatre(.58,-45.64,31.76,40.48,11.13,0xdbdbd6)
  theatre(.67,-36.79,24.75,22.51,14.37,0xe8e6e0)
@@ -482,6 +486,6 @@ export function landmarks(scene,api,front,Surface,bricks){
    const old=surface.material
    surface.material=new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:depth,side:T.DoubleSide,vertexColors:true,roughness:.84})
    old.dispose()
-   surface.material.onBeforeCompile=aerial
+   api.facadeMaterial(surface.material)
  }
 }

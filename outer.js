@@ -223,9 +223,7 @@ function arena({front,patch,detail,polygon,edges,sash}){
    for(let j=-8;j<8;j++){
      const a=j/8,b=(j+1)/8
      const panel=[left(a),right(a),left(b),right(b)]
-     patch(detail,axis,panel,i%4===0?0xd2d5d2:0xeeeeea)
-     const rim=[0,1,3,2,0].map(k=>axis.point(...panel[k]))
-     collider([rim],panel.reduce((sum,p)=>sum+p[2]/4,0),false)
+     patch(detail,axis,panel,i%4===0?0xd2d5d2:0xeeeeea,1,1,true)
    }
    const [,,ridge]=left(0)
    if(i%2===0&&arch(x)>ridge){
@@ -320,7 +318,7 @@ export function outerBuilding(args){
  if(type==='villa'&&edges.length===5){
    const depth=edges[entry===1?2:1].w
    roof(f,0,-depth/2,h+.29,f.w+.69,depth+.72,2.43,Math.min(depth*.27,f.w*.24))
-   collider(polygon,h+2.72)
+   collider(polygon,h+.29)
  }else if(type==='gym'){
    for(let j=-5;j<=5;j++)P(j*7.56,-23.5,h+.61,.62,1.21,46.66,ivory)
    P(0,-23.5,h+.62,81,.23,41,0x78939c)
