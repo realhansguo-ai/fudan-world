@@ -31,7 +31,7 @@ export async function postNote(db,data,writer,day,now){
 
 export async function editBoard(db,data,day){
  if(data?.action==='publish'){
-  const body=clean(data.body,600)
+  const body=clean(data.body,2000)
   if(!body)return false
   await db.prepare('INSERT OR REPLACE INTO announcements(id,body,day) VALUES(1,?,?)').bind(body,day).run()
  }else if(data?.action==='unpin'){

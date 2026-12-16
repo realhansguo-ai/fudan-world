@@ -84,7 +84,7 @@ export default {
         if(!env.ADMIN_KEY||req.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)return error(401)
         if(path==='/api/admin/board'){
           if(req.method!=='POST'||req.headers.get('Content-Type')!=='application/json')return error(405)
-          return await editBoard(db,await readJSON(req,4096),day)?json({ok:true}):error(400)
+          return await editBoard(db,await readJSON(req,16384),day)?json({ok:true}):error(400)
         }
         if(req.method!=='GET')return error(405)
         return json(await summary(db,now))

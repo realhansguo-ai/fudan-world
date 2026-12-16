@@ -72,6 +72,59 @@ export function gateBoards(scene,camera,gate,groundHeight,onSign,onBoard){
  }
 }
 
+// Only the author's letter supports formatting. Never insert supplied HTML.
+function renderLetter(target,body){
+ const toggle=$('letterToggle')
+ target.replaceChildren()
+ toggle.hidden=true
+ if(!body)return
+ const paragraphs=body.split(/\n{2,}/)
+ const rest=document.createElement('div')
+ rest.id='letterBody'
+ const fold=body.length>260&&paragraphs.length>2
+ rest.hidden=fold
+ toggle.hidden=!fold
+ toggle.textContent='展开全文'
+ toggle.setAttribute('aria-expanded','false')
+ toggle.onclick=()=>{
+  rest.hidden=!rest.hidden
+  toggle.textContent=rest.hidden?'展开全文':'收起全文'
+  toggle.setAttribute('aria-expanded',String(!rest.hidden))
+  if(rest.hidden)$('panel').scrollTop=0
+ }
+ function inline(el,line){
+  const pattern=/\*\*([^*\n]+)\*\*|\[([\w.+-]+@[\w.-]+\.[a-zA-Z]+)\]\(mailto:\2\)/g
+  let start=0
+  for(const match of line.matchAll(pattern)){
+   el.append(line.slice(start,match.index))
+   const mark=document.createElement(match[1]?'strong':'a')
+   if(match[2])mark.href='mailto:'+match[2]
+   mark.textContent=match[1]||match[2]
+   el.append(mark)
+   start=match.index+match[0].length
+  }
+  el.append(line.slice(start))
+ }
+ paragraphs.forEach((part,i)=>{
+  const parent=fold&&i>=2?rest:target
+  if(part==='---'){parent.append(document.createElement('hr'));return}
+  const lines=part.split('\n')
+  if(lines.every(line=>line.startsWith('- '))){
+   const list=document.createElement('ul')
+   for(const line of lines){
+    const item=document.createElement('li')
+    inline(item,line.slice(2));list.append(item)
+   }
+   parent.append(list)
+  }else{
+   const p=document.createElement('p')
+   inline(p,part.replace(/\\\n/g,'\n'))
+   parent.append(p)
+  }
+ })
+ target.append(rest)
+}
+
 export function noticeboard(api,popup,close){
  const form=$('noteForm'),text=$('noteText'),wall=$('paperWall'),pin=$('pinnedText')
  const state=$('noteState'),feedback=$('sendState'),send=$('sendNote'),older=$('olderNotes')
@@ -88,7 +141,7 @@ export function noticeboard(api,popup,close){
    if(!before){
     wall.replaceChildren()
     $('pinnedNote').hidden=!announcement
-    pin.textContent=announcement?.body||''
+    renderLetter(pin,announcement?.body)
     $('pinnedDate').textContent=announcement?.day||''
    }
    for(const note of notes){

@@ -276,3 +276,16 @@ dialog:has(#boardPanel:not([hidden])){width:min(94vw,760px);max-width:none;max-h
 }
 @media(max-width:365px){#gateActions{top:110px}#noteForm .boardTools{flex-wrap:wrap}}
 @media(max-height:550px) and (min-width:701px){#gateActions{top:64px}}
+
+/* Pinned letter */
+#pinnedText p,#pinnedText li{color:#343e38;font-size:16px;line-height:1.8;margin:.75em 0}
+#pinnedText strong{font-size:inherit;letter-spacing:normal}
+#pinnedText ul{list-style:disc;padding-left:1.25em}
+#pinnedText li{display:list-item;padding:0;border:0}
+#pinnedText li::marker{color:#a35442}
+#pinnedText a{color:#185e52;text-underline-offset:3px}
+#pinnedText hr{border:none;border-top:1px solid #d9c9ad;margin:20px 0}
+#boardPanel #letterToggle{color:#822b34;padding:0;min-height:34px}
+#letterToggle:after{content:'⌄';font-size:16px;line-height:1}
+#letterToggle[aria-expanded=true]:after{transform:rotate(180deg)}
+@media(max-width:540px){#pinnedNote{padding:14px 15px 10px}#pinnedText p,#pinnedText li{font-size:15px}}

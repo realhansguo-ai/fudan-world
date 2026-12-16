@@ -26,8 +26,8 @@ h3{font-size:16px;margin:16px 0 6px}
 <form><label for="key">管理员密钥</label><input id="key" type="password" autocomplete="current-password" required><button>查看统计</button></form>
 <p id="status" role="status"></p><div id="report" hidden><div id="cards"></div>
 <section><h2>正门告示板</h2>
-<label for="announcement">置顶公告 · 最多 600 字</label>
-<textarea id="announcement" maxlength="600" placeholder="想对来访者说的话，发布后所有人都能看到"></textarea>
+<label for="announcement">置顶公告 · 最多 2000 字</label>
+<textarea id="announcement" maxlength="2000" placeholder="想对来访者说的话，发布后所有人都能看到"></textarea>
 <div class="tools"><button id="publish">发布公告</button><button id="unpin" hidden>撤下公告</button></div>
 <p id="boardStatus" role="status"></p>
 <h3>匿名便签</h3><div id="moderation"></div><button id="older" hidden>更早的便签</button>
