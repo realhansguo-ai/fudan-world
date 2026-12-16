@@ -21,7 +21,7 @@ function fixture(){
  const call=(path,id,headers={})=>{
   const body=JSON.stringify(id)
   return worker.fetch(new Request('https://api.example/api/'+path,{method:body?'POST':'GET',body,
-   headers:{...(body?{'Content-Type':'application/json','Content-Length':String(body.length),origin}:{}),...headers}}),env)
+   headers:{...(body?{'Content-Type':'application/json',origin}:{}),...headers}}),env)
  }
  const admin=()=>call('admin',undefined,{Authorization:'Bearer test'}).then(r=>r.json())
  return {db,env,call,admin}
@@ -43,6 +43,8 @@ test('parallel check-ins retain one number per browser, distinct from play count
 test('reject invalid writes and protect analytics',async()=>{
  const {call,env}=fixture()
  assert.equal((await call('play','bad')).status,400)
+ assert.equal((await call('play','x'.repeat(101))).status,400)
+ assert.equal((await call('play',crypto.randomUUID(),{'Content-Length':'101'})).status,413)
  assert.equal((await call('stamp',crypto.randomUUID(),{origin:'https://unrelated.example'})).status,403)
  assert.equal((await call('admin')).status,401)
  assert.equal((await call('admin',undefined,{Authorization:'Bearer wrong'})).status,401)

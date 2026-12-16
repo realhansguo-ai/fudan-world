@@ -6,6 +6,23 @@ const hash = async value => {
   return Array.from(new Uint8Array(data),x=>x.toString(16).padStart(2,'0')).join('')
 }
 const total = 'SELECT played FROM totals WHERE id=1'
+// Some clients stream requests without Content-Length. Bound the actual bytes.
+async function readId(req){
+  if(!req.body)return null
+  const reader=req.body.getReader(),bytes=new Uint8Array(100)
+  let size=0
+  while(true){
+    const {done,value}=await reader.read()
+    if(done)break
+    if(size+value.byteLength>bytes.length){
+      await reader.cancel()
+      return null
+    }
+    bytes.set(value,size)
+    size+=value.byteLength
+  }
+  try{return JSON.parse(new TextDecoder().decode(bytes.subarray(0,size)))}catch{return null}
+}
 async function summary(db,now) {
   const since=dayAt(now-13*86400000)
   const [all,stamps,active,first,checks]=await db.batch([
@@ -60,8 +77,8 @@ export default {
       }
       if(req.method!=='POST')return error(405)
       if(!origin||req.headers.get('Content-Type')!=='application/json')return error(403)
-      if(!req.headers.has('Content-Length')||Number(req.headers.get('Content-Length'))>100)return error(413)
-      const id=await req.json().catch(()=>null)
+      if(Number(req.headers.get('Content-Length'))>100)return error(413)
+      const id=await readId(req)
       if(typeof id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id))return error(400)
       const visitor=await hash(id)
       if(path==='/api/play'){
