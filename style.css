@@ -114,7 +114,7 @@ dialog:has(#campus:not([hidden])){width:min(92vw,920px,calc(88vh + 270px));max-w
 @media(max-height:515px){#minimap{display:none}#map{display:flex}}
 @media(min-width:961px) and (max-width:1140px){.keys{font-size:12px;padding:10px}.keys kbd{font-size:11px;margin-left:3px}}
 #place{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:34vw}
-@media(max-aspect-ratio:4/5){#place{max-width:calc(90vw - 218px)}}
+@media(max-aspect-ratio:4/5){#place{max-width:calc(90vw - 259px)}}
 @media(min-width:961px) and (max-width:1050px){.keys{display:none}}
 
 @media(max-width:1180px){.keys{display:none}}
@@ -162,7 +162,7 @@ dialog:has(#campus:not([hidden])){width:min(92vw,920px,calc(88vh + 270px));max-w
 #location span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(22vw,260px)}
 @media(max-width:740px){
  nav{gap:6px}nav button{width:35px;height:35px}
- #location span{max-width:calc(92vw - 238px)}
+ #location span{max-width:calc(92vw - 279px)}
  #location{padding:0 10px;gap:4px}
  #directory{margin-top:6px;padding:6px;font-size:13px}
 }
@@ -289,3 +289,5 @@ dialog:has(#boardPanel:not([hidden])){width:min(94vw,760px);max-width:none;max-h
 #letterToggle:after{content:'⌄';font-size:16px;line-height:1}
 #letterToggle[aria-expanded=true]:after{transform:rotate(180deg)}
 @media(max-width:540px){#pinnedNote{padding:14px 15px 10px}#pinnedText p,#pinnedText li{font-size:15px}}
+/* Six header buttons: narrow phones get slightly smaller ones. */
+@media(max-width:420px){nav{gap:4px}nav button{width:33px;height:33px}#location span{max-width:calc(90vw - 250px)}}

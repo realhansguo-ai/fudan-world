@@ -159,9 +159,10 @@ export function survey(scene,api,front,Surface,parts){
  const glazing=sashes.build(scene,windowMap)
  glazing.material.onBeforeCompile=shader=>{
    shader.uniforms.twilight=api.twilight
+   shader.uniforms.nightfall=api.night
    shader.uniforms.panorama={value:parts.reflected}
    shader.vertexShader='varying vec3 panel;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n panel=position;')
-   shader.fragmentShader='varying vec3 panel;uniform float twilight;uniform sampler2D panorama;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader='varying vec3 panel;uniform float twilight,nightfall;uniform sampler2D panorama;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      float h=normalize(panel-cameraPosition).y;
      float sky=smoothstep(.04,.55,h);
      float bay=floor((panel.x+panel.z)*.21)+floor(panel.y*.26)*67.;
@@ -178,8 +179,8 @@ export function survey(scene,api,front,Surface,parts){
      float glass=smoothstep(.035,.064,min(min(uv.x,1.-uv.x),min(abs(uv.y-.74),min(uv.y,1.-uv.y))));
      float blind=step(.72,paneRand)*smoothstep(.57+.21*sin(bay),.59+.21*sin(bay),uv.y);
      vec3 room=outgoingLight*.44+blind*vec3(.102,.084,.066);
-     room+=(reflection+sky*vec3(.031,.067,.096))*(.57+.58*fresnel)*(1.-twilight*.43);
-     room+=lit*twilight*vec3(.55,.284,.079)*smoothstep(.042,.176,diffuseColor.g);
+     room+=(reflection+sky*vec3(.031,.067,.096))*(.57+.58*fresnel)*(1.-twilight*.43-nightfall*.5);
+     room+=lit*(twilight+nightfall*2.2)*vec3(.55,.284,.079)*smoothstep(.042,.176,diffuseColor.g);
      outgoingLight=mix(outgoingLight,room,glass);
      #include <opaque_fragment>
    `)

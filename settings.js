@@ -14,7 +14,8 @@ export const schema=[
  {key:'brightness',label:'亮度',group:'显示',range:[.8,1.4,.05],percent:true},
  {key:'shadows',label:'阴影质量',group:'光影与材质',choices:[[0,'关'],[1,'低'],[2,'中'],[3,'高']]},
  {key:'materials',label:'材质质量',group:'光影与材质',choices:[['simple','简易'],['fine','精细']],reload:true},
- {key:'light',label:'光照',group:'光影与材质',choices:[[0,'日光'],[1,'夕照'],[2,'晨光']]},
+ {key:'light',label:'光照',group:'光影与材质',choices:[[0,'日光'],[1,'夕照'],[2,'晨光'],[3,'夜晚']]},
+ {key:'weather',label:'天气',group:'光影与材质',choices:[['clear','晴'],['rain','雨']]},
  {key:'distance',label:'视距',group:'世界',choices:[[.72,'近'],[1,'中'],[1.3,'远']]},
  {key:'trees',label:'树木细节',group:'世界',choices:[[40,'低'],[70,'中'],[115,'高']]},
  {key:'grass',label:'草地密度',group:'世界',choices:[[0,'关'],[.4,'低'],[1,'高']]},
@@ -32,7 +33,7 @@ export const presets={
  medium:{resolution:'auto',antialias:true,shadows:2,materials:'fine',distance:1,trees:70,grass:.4},
  high:{resolution:'auto',antialias:true,shadows:3,materials:'fine',distance:1.3,trees:115,grass:1}
 }
-const base={fps:0,fov:60,brightness:1,light:0,npcs:16,sensitivity:1,invertY:false,firstPerson:true,hints:true,sound:false,volume:.7}
+const base={fps:0,fov:60,brightness:1,light:0,weather:'clear',npcs:16,sensitivity:1,invertY:false,firstPerson:true,hints:true,sound:false,volume:.7}
 export const defaults={preset:coarse?'medium':'high',...base,...presets[coarse?'medium':'high']}
 
 function read(){

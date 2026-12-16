@@ -2,7 +2,7 @@
 import {readFile,writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 const read=path=>readFile(new URL(path,import.meta.url),'utf8')
-const parts=['vendor/three.module.min.js','vendor/RoundedBoxGeometry.js','settings.js','campus-data.js','precincts.js','network.js','avenues.js','relief.js','layout.js','air.js','traffic.js','fields.js','paving.js','landscape.js','residences.js','courts.js','blocks.js','studies.js','campus-details.js','outer.js','survey.js','landmarks.js','streetscape.js','garden.js','gate-inscription.js','architecture.js','directory.js','navigation.js','scene.js','avatar.js','silk.js','visitor-count.js','noticeboard.js','guestbook.js','game.js']
+const parts=['vendor/three.module.min.js','vendor/RoundedBoxGeometry.js','settings.js','campus-data.js','precincts.js','network.js','avenues.js','relief.js','layout.js','air.js','traffic.js','fields.js','paving.js','landscape.js','residences.js','courts.js','blocks.js','studies.js','campus-details.js','outer.js','survey.js','landmarks.js','streetscape.js','garden.js','gate-inscription.js','architecture.js','directory.js','navigation.js','rain.js','scene.js','avatar.js','silk.js','visitor-count.js','noticeboard.js','guestbook.js','game.js']
 const modules={}
 for(const file of parts)modules[file]=await read(file)
 const license=await read('vendor/three.LICENSE')

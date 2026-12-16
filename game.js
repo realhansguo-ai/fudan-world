@@ -4,7 +4,7 @@ import {silk} from './silk.js'
 import {radar,mapView} from './navigation.js'
 import {tours,start,stops,localName,groundHeight} from './layout.js'
 import * as T from './vendor/three.module.min.js'
-import {scene,cycleLight,camera,renderer,pi,followSun,atmosphere,clear,setLight,lightIndex,setBrightness,shadowQuality,viewDistance,viewScale} from './scene.js'
+import {scene,cycleLight,camera,renderer,pi,followSun,atmosphere,clear,setLight,lightIndex,setBrightness,shadowQuality,viewDistance,viewScale,setRain,isRaining,fogReach} from './scene.js'
 import {setTreeDetail,setGrass} from './landscape.js'
 import {student,shuttle} from './avatar.js'
 import {makeRoutes,advance} from './traffic.js'
@@ -12,6 +12,8 @@ import {settings,schema,update as change,onSettings,needsReload,reset as resetSe
 const $=id=>document.getElementById(id)
 const icons={
  sun:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+ moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/>',
+ rain:'<path d="M7 15a4.5 4.5 0 1 1 1.2-8.8A5.5 5.5 0 0 1 18.6 9 3.5 3.5 0 0 1 17.5 15Z"/><path d="m9 18-1 3m5-3-1 3m5-3-1 3"/>',
  wing:'<path d="M21 3 3 10l7 3 3 8zM10 13 21 3"/>',
  web:'<path d="M12 2v20M2 12h20M5 5l14 14M5 19 19 5M12 3l6.4 2.6L21 12l-2.6 6.4L12 21l-6.4-2.6L3 12l2.6-6.4ZM12 7l3.5 1.5L17 12l-1.5 3.5L12 17l-3.5-1.5L7 12l1.5-3.5Z"/>',
  boost:'<path d="m4 5 7 7-7 7m9-14 7 7-7 7"/>',
@@ -147,7 +149,7 @@ function view(){
  camera.userData.leafClearance=0
  const speed=air.mode?Math.min(1,air.v.length()/90):0
  const high=aerial?1:T.MathUtils.clamp(pos.y/85,0,1)
- scene.fog.near=(88+172*high)*viewScale();scene.fog.far=(425+180*high)*viewScale()
+ scene.fog.near=(88+172*high)*viewScale()*fogReach();scene.fog.far=(425+180*high)*viewScale()*fogReach()
  if(!dressing&&!aerial&&(!playing||firstPerson&&!riding)){
   const [,,,angle,tilt,fov]=origins[origin]
   marker.visible=player.root.visible=false
@@ -217,7 +219,7 @@ function frame(ms){
  if(settings.fps&&t-last<.96/settings.fps){requestAnimationFrame(frame);return}
  const dt=Math.min(.075,t-last);last=t
  const preview=!playing&&!dressing?[origin,innerWidth,innerHeight].join(','):''
- if(preview&&homeFrame===preview){requestAnimationFrame(frame);return}
+ if(preview&&homeFrame===preview&&!isRaining()){requestAnimationFrame(frame);return}
  homeFrame=preview
  update(dt,t)
  streetLife(t,playing&&!panel.open?dt:0)
@@ -259,7 +261,27 @@ function applySound(on){
  $('sound').title=sound?'关闭声音':'开启声音'
  $('sound').setAttribute('aria-label',$('sound').title)
  $('sound').innerHTML=svg(sound?'sound':'mute')
+ rainSound()
 }
+// Rain is filtered noise on a loop, faded in and out with the weather.
+let shower=null
+function rainSound(){
+ const on=sound&&isRaining()&&!document.hidden
+ if(!audio||!on&&!shower)return
+ if(!shower){
+  const length=audio.sampleRate*3,buffer=audio.createBuffer(1,length,audio.sampleRate),data=buffer.getChannelData(0)
+  let low=0
+  for(let i=0;i<length;i++){const white=Math.random()*2-1;low=(low+.05*white)/1.05;data[i]=white*.35+low*2.6}
+  const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
+  source.buffer=buffer;source.loop=true
+  filter.type='lowpass';filter.frequency.value=2600
+  gain.gain.value=0
+  source.connect(filter).connect(gain).connect(audio.destination);source.start()
+  shower=gain
+ }
+ shower.gain.setTargetAtTime(on?.11*settings.volume/.7:0,audio.currentTime,.5)
+}
+addEventListener('visibilitychange',rainSound)
 addEventListener('pointerdown',()=>{if(sound&&audio?.state!=='running')audio?.resume()},{capture:true})
 $('sound').onclick=()=>{
  change({sound:!sound})
@@ -271,12 +293,20 @@ setInterval(()=>{
  tone(f,0,.16,.011);tone(f*1.36,.105,.17,.013);tone(f*1.16,.22,.22,.009)
  }
 },5400)
+function lightButton(title){
+ $('light').title=title+' · 切换光照 (L)'
+ $('light').firstElementChild.innerHTML=svg(lightIndex()===3?'moon':'sun')
+}
 $('light').onclick=()=>{
  const title=cycleLight()
  change({light:lightIndex()})
- $('light').title=title+' · 切换光照 (L)'
+ lightButton(title)
  homeFrame=''
  notice(title)
+}
+$('weather').onclick=()=>{
+ change({weather:isRaining()?'clear':'rain'})
+ notice(isRaining()?'下雨了 · 按 Y 放晴':'雨停了 · 按 Y 下雨')
 }
 if(!document.fullscreenEnabled)$('full').hidden=true
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
@@ -539,6 +569,7 @@ addEventListener('keydown',e=>{
   return
  }
  if(!e.repeat&&e.code==='KeyL')$('light').click()
+ if(!e.repeat&&e.code==='KeyY')$('weather').click()
  if(!playing)return
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
  if(e.repeat)return
@@ -732,14 +763,19 @@ onSettings((s,changed)=>{
  if(has('resolution'))resize()
  if(has('brightness'))setBrightness(s.brightness)
  if(changed&&'shadows' in changed)shadowQuality(s.shadows)
- if(has('light')&&s.light!==lightIndex()){
-   $('light').title=setLight(s.light)+' · 切换光照 (L)'
+ if(has('light')&&(!changed||s.light!==lightIndex()))lightButton(setLight(s.light))
+ if(has('weather')&&(s.weather==='rain')!==isRaining()){
+   setRain(s.weather==='rain')
+   $('weather').classList.toggle('active',isRaining())
+   $('weather').title=(isRaining()?'雨天':'晴天')+' · 切换天气 (Y)'
+   rainSound()
  }
  if(has('distance'))viewDistance(s.distance)
  if(has('trees'))setTreeDetail(s.trees)
  if(has('grass'))setGrass(s.grass)
  if(has('hints'))document.body.classList.toggle('nohints',!s.hints)
  if(has('sound')&&s.sound!==sound)applySound(s.sound)
+ if(has('volume'))rainSound()
  if(changed&&'firstPerson' in changed&&s.firstPerson!==firstPerson&&playing)toggleFirst()
  homeFrame=''
  // Rebuilding the list mid-drag would drop the slider being dragged.
