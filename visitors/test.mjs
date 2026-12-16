@@ -86,7 +86,7 @@ test('public board is anonymous, retry-safe and separate from statistics',async 
  const {call,admin}=fixture()
  const data={id:crypto.randomUUID(),body:'  路过三教，还是很想念这里。  ',color:'mint'}
  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-16T04:00:00Z')})
- assert.deepEqual(await (await call('board')).json(),{announcement:null,notes:[],next:null})
+ assert.deepEqual(await (await call('board')).json(),{announcement:null,releases:[],notes:[],next:null})
  assert.equal((await call('notes',{...data,body:'  '})).status,400)
  assert.equal((await call('notes',{...data,body:'长'.repeat(81)})).status,400)
  assert.equal((await call('notes',{...data,body:'https://example.com'})).status,422)
@@ -129,4 +129,31 @@ test('only the administrator can publish announcements or remove notes',async()=
  assert.equal((await board()).notes[0].id,13)
  await edit('unpin')
  assert.equal((await board()).announcement,null)
+})
+test('only admins may maintain dated releases, independent of the letter and notes',async()=>{
+ const {call}=fixture()
+ const headers={origin:'https://api.example',Authorization:'Bearer test'}
+ const edit=data=>call('admin/board',data,headers)
+ const read=async()=>(await call('board')).json()
+ const log={action:'release',day:'2026-12-16',body:'换装系统',kind:'dev'}
+ await edit({action:'publish',body:'Hans'})
+ await call('notes',{id:crypto.randomUUID(),body:'保留便签',color:'mint'})
+ assert.equal((await call('admin/board',log,{origin:headers.origin})).status,401)
+ for(const bad of [{day:'2026-02-30'},{day:'12.16'},{body:' '},{kind:'other'},{id:-1},{body:'x'.repeat(201)}]){
+  assert.equal((await edit({...log,...bad})).status,400)
+ }
+ await edit({...log,body:'雨天'})
+ await edit({...log,day:'2026-12-15',kind:'live',body:'邯郸校区'})
+ await edit(log)
+ await edit(log)
+ const {releases}=await read()
+ assert.deepEqual(releases.map(r=>r.body),['换装系统','雨天','邯郸校区'])
+ const id=releases[0].id
+ assert.equal((await edit({...log,id,kind:'live'})).status,200)
+ assert.equal((await read()).releases[0].kind,'live')
+ assert.equal((await edit({action:'withdraw',id})).status,200)
+ const after=await read()
+ assert.equal(after.releases.length,2)
+ assert.equal(after.announcement.body,'Hans')
+ assert.equal(after.notes[0].body,'保留便签')
 })

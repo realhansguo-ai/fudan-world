@@ -125,6 +125,38 @@ function renderLetter(target,body){
  target.append(rest)
 }
 
+function renderReleases(items){
+ const list=$('releaseList'),toggle=$('allReleases')
+ $('releaseLog').hidden=!items.length
+ function draw(expanded){
+  list.replaceChildren()
+  let last,group
+  for(const item of expanded?items:items.slice(0,3)){
+   const key=item.day+item.kind
+   if(key!==last){
+    const row=document.createElement('div'),label=document.createElement('div')
+    const date=document.createElement('time'),kind=document.createElement('span')
+    date.dateTime=item.day
+    date.textContent=item.day.slice(5).replace('-','.')
+    date.title=item.day
+    kind.textContent=item.kind==='live'?'上线记录':'开发记录'
+    label.append(date,kind)
+    group=document.createElement('ul')
+    row.className='releaseDay '+item.kind
+    row.append(label,group);list.append(row)
+    last=key
+   }
+   const li=document.createElement('li')
+   li.textContent=item.body;group.append(li)
+  }
+  toggle.hidden=items.length<=3
+  toggle.setAttribute('aria-expanded',String(expanded))
+  toggle.textContent=expanded?'收起更新':'查看全部更新（'+items.length+'）'
+ }
+ toggle.onclick=()=>draw(toggle.getAttribute('aria-expanded')!=='true')
+ draw(false)
+}
+
 export function noticeboard(api,popup,close){
  const form=$('noteForm'),text=$('noteText'),wall=$('paperWall'),pin=$('pinnedText')
  const state=$('noteState'),feedback=$('sendState'),send=$('sendNote'),older=$('olderNotes')
@@ -136,12 +168,13 @@ export function noticeboard(api,popup,close){
    const res=await fetch(api+'board'+(before?'?before='+before:''),{
     credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)})
    if(!res.ok)throw Error()
-   const {announcement,notes,next}=await res.json()
+   const {announcement,notes,next,releases=[]}=await res.json()
    if(token!==generation)return
    if(!before){
     wall.replaceChildren()
     $('pinnedNote').hidden=!announcement
     renderLetter(pin,announcement?.body)
+    renderReleases(releases)
     $('pinnedDate').textContent=announcement?.day||''
    }
    for(const note of notes){

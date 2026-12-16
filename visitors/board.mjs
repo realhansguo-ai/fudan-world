@@ -1,11 +1,12 @@
 // Only published text and dates leave the service. No handles or author links.
 export async function readBoard(db,cursor){
- const [pinned,page]=await db.batch([
+ const [pinned,page,log]=await db.batch([
   db.prepare('SELECT body,day FROM announcements WHERE id=1'),
-  db.prepare("SELECT id,body,color,day FROM notes WHERE body<>'' AND id<? ORDER BY id DESC LIMIT 13").bind(cursor)
+  db.prepare("SELECT id,body,color,day FROM notes WHERE body<>'' AND id<? ORDER BY id DESC LIMIT 13").bind(cursor),
+  ...(cursor===Number.MAX_SAFE_INTEGER?[db.prepare('SELECT id,day,kind,body FROM release_log ORDER BY day DESC,id DESC')]:[])
  ])
  const notes=page.results.slice(0,12)
- return {announcement:pinned.results[0]??null,notes,next:page.results.length>12?notes[11].id:null}
+ return {announcement:pinned.results[0]??null,releases:log?.results,notes,next:page.results.length>12?notes[11].id:null}
 }
 
 function clean(value,max){
@@ -30,7 +31,22 @@ export async function postNote(db,data,writer,day,now){
 }
 
 export async function editBoard(db,data,day){
- if(data?.action==='publish'){
+ if(data?.action==='release'){
+  const {day:date,kind,id}=data,body=clean(data.body,200)
+  if(!body||!['dev','live'].includes(kind)||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false
+  const ms=Date.parse(date)
+  if(!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==date)return false
+  if(id===undefined){
+   // A retry must not create a duplicate or change an existing release status.
+   await db.prepare('INSERT INTO release_log(day,kind,body) VALUES(?,?,?) ON CONFLICT(day,body) DO NOTHING').bind(date,kind,body).run()
+   const saved=await db.prepare('SELECT kind FROM release_log WHERE day=? AND body=?').bind(date,body).first()
+   return saved?.kind===kind
+  }
+  if(!Number.isSafeInteger(id)||id<=0)return false
+  return !!await db.prepare('UPDATE OR IGNORE release_log SET day=?,kind=?,body=? WHERE id=? RETURNING id').bind(date,kind,body,id).first()
+ }else if(data?.action==='withdraw'&&Number.isSafeInteger(data.id)&&data.id>0){
+  await db.prepare('DELETE FROM release_log WHERE id=?').bind(data.id).run()
+ }else if(data?.action==='publish'){
   const body=clean(data.body,2000)
   if(!body)return false
   await db.prepare('INSERT OR REPLACE INTO announcements(id,body,day) VALUES(1,?,?)').bind(body,day).run()

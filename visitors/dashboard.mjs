@@ -16,11 +16,15 @@ th,td{padding:9px 0;border-bottom:1px solid #eeeae0}th:first-child,td:first-chil
 td:nth-child(2){background:linear-gradient(to right,#e2ece6 var(--w),transparent var(--w)) center left / 86% 52% no-repeat}
 [hidden]{display:none}@media(max-width:640px){#cards{grid-template-columns:1fr 1fr}article,section{padding:12px}td:nth-child(2){background:none}}
 textarea{width:100%;resize:vertical;min-height:115px;font:inherit;line-height:1.7;padding:12px;margin:8px 0;border:1px solid #d9d6ca;border-radius:8px;background:#fffcf2}
-.tools,#moderation div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-#moderation div{border-top:1px solid #e6e3d8;padding:10px 0}
-#moderation span{flex:1;min-width:100px;white-space:pre-wrap;overflow-wrap:anywhere}
-#moderation button,#older{padding:6px 12px;font-size:13px;background:#ebe7dc;color:#552e30}
+.tools,#moderation div,#releaseRows div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#moderation div,#releaseRows div{border-top:1px solid #e6e3d8;padding:10px 0}
+#moderation span,#releaseRows span{flex:1;min-width:100px;white-space:pre-wrap;overflow-wrap:anywhere}
+#moderation button,#releaseRows button,#older{padding:6px 12px;font-size:13px;background:#ebe7dc;color:#552e30}
 h3{font-size:16px;margin:16px 0 6px}
+#releaseEditor{border:0;padding:0;margin:0;min-width:0}
+#releaseEditor textarea{min-height:76px}
+#releaseEditor select{font:inherit;padding:10px;background:white;border:1px solid #d9d6ca;border-radius:8px}
+#releaseRows span{min-width:min(250px,100%)}
 </style>
 <main><header><div><small>Fudan World</small><h1>访客统计</h1></div><nav hidden><button id="refresh">刷新</button><button id="exit">退出</button></nav></header>
 <form><label for="key">管理员密钥</label><input id="key" type="password" autocomplete="current-password" required><button>查看统计</button></form>
@@ -30,6 +34,14 @@ h3{font-size:16px;margin:16px 0 6px}
 <textarea id="announcement" maxlength="2000" placeholder="想对来访者说的话，发布后所有人都能看到"></textarea>
 <div class="tools"><button id="publish">发布公告</button><button id="unpin" hidden>撤下公告</button></div>
 <p id="boardStatus" role="status"></p>
+<h3>版本更新</h3>
+<fieldset id="releaseEditor">
+<div class="tools"><input type="date" id="releaseDay" aria-label="更新日期">
+<select id="releaseKind" aria-label="更新类型"><option value="dev">开发记录</option><option value="live">上线记录</option></select></div>
+<textarea id="releaseText" maxlength="200" aria-label="更新内容" placeholder="填写一条更新，最多 200 字"></textarea>
+<div class="tools"><button id="releaseSave">发布更新</button><button id="releaseCancel" hidden>取消编辑</button></div>
+</fieldset>
+<p id="releaseStatus" role="status"></p><div id="releaseRows"></div>
 <h3>匿名便签</h3><div id="moderation"></div><button id="older" hidden>更早的便签</button>
 </section>
 <section><h2>近 14 天</h2><p>每日按浏览器去重，日期以北京时间为准。新增为首次达到 15 秒活跃游玩的访客，签到单独统计。</p>
@@ -40,6 +52,7 @@ const $=s=>document.querySelector(s)
 let key='',cursor=null,dirty=false,loading=0
 function logout(){
  loading++;dirty=false;$('#announcement').value='';$('#moderation').replaceChildren();$('#boardStatus').textContent=''
+ resetRelease();$('#releaseRows').replaceChildren();$('#releaseStatus').textContent=''
  key='';$('#report').hidden=$('nav').hidden=true;$('form').hidden=false
  $('#cards').replaceChildren();$('tbody').replaceChildren();$('#status').textContent=''
 }
@@ -70,15 +83,48 @@ async function show(){
   $('#status').textContent='首页估计约 '+estimated.toLocaleString('zh-CN')+' 人玩过，含早期估算。下方仅显示实测数据。更新于 '+new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})+'（北京时间）'
  }catch{if(current===key)$('#status').textContent='读取失败，请稍后重试。'}
 }
+let editing
+function resetRelease(item){
+ editing=item?.id
+ $('#releaseDay').value=item?.day||new Date(Date.now()+28800000).toISOString().slice(0,10)
+ $('#releaseKind').value=item?.kind||'dev'
+ $('#releaseText').value=item?.body||''
+ $('#releaseSave').textContent=item?'保存修改':'发布更新'
+ $('#releaseCancel').hidden=!item
+}
+resetRelease()
+$('#releaseCancel').onclick=()=>resetRelease()
+$('#releaseSave').onclick=()=>{
+ const day=$('#releaseDay').value,body=$('#releaseText').value.trim()
+ if(!day||!body){$('#releaseStatus').textContent='请填写日期和更新内容。';return}
+ edit({action:'release',id:editing,day,body,kind:$('#releaseKind').value})
+}
+function renderReleases(items){
+ $('#releaseRows').replaceChildren()
+ for(const item of items){
+  const row=add($('#releaseRows'),'div','')
+  add(row,'time',item.day)
+  add(row,'time',item.kind==='dev'?'开发记录':'上线记录')
+  add(row,'span',item.body)
+  add(row,'button','编辑').onclick=()=>{
+   if(saving)return
+   resetRelease(item);$('#releaseStatus').textContent='';$('#releaseText').focus()
+  }
+  add(row,'button','撤下').onclick=()=>{
+   if(confirm('确定撤下这条版本更新吗？'))edit({action:'withdraw',id:item.id})
+  }
+ }
+}
 async function loadBoard(before=null){
  const token=++loading
  $('#older').disabled=true
  try{
   const response=await fetch('/api/board'+(before?'?before='+before:''))
   if(!response.ok)throw Error()
-  const {announcement,notes,next}=await response.json()
+  const {announcement,notes,next,releases=[]}=await response.json()
   if(token!==loading||!key)return
   if(!before){
+   renderReleases(releases)
    if(!dirty)$('#announcement').value=announcement?.body||''
    $('#publish').textContent=announcement?'更新公告':'发布公告'
    $('#unpin').hidden=!announcement
@@ -99,17 +145,20 @@ async function edit(data){
  if(saving||!key)return
  const current=key
  saving=true
- $('#announcement').disabled=true
- $('#boardStatus').textContent='保存中…'
+ const release=data.action==='release'||data.action==='withdraw'
+ const status=release?$('#releaseStatus'):$('#boardStatus')
+ $('#announcement').disabled=$('#releaseEditor').disabled=true
+ status.textContent='保存中…'
  try{
   const r=await fetch('/api/admin/board',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+current},body:JSON.stringify(data)})
   if(current!==key)return
   if(!r.ok)throw Error()
-  if(data.action!=='remove')dirty=false
-  $('#boardStatus').textContent={remove:'便签已移除。',publish:'公告已置顶。',unpin:'公告已撤下。'}[data.action]
+  if(data.action==='publish'||data.action==='unpin')dirty=false
+  if(data.action==='release'||(data.action==='withdraw'&&editing===data.id))resetRelease()
+  status.textContent={release:'版本更新已保存。',withdraw:'更新已撤下。',remove:'便签已移除。',publish:'公告已置顶。',unpin:'公告已撤下。'}[data.action]
   await loadBoard()
- }catch{if(current===key)$('#boardStatus').textContent='未能保存，请检查登录状态或稍后重试。'}
- finally{saving=false;$('#announcement').disabled=false}
+ }catch{if(current===key)status.textContent='未能保存，请检查是否重复，或稍后重试。'}
+ finally{saving=false;$('#announcement').disabled=$('#releaseEditor').disabled=false}
 }
 $('#older').onclick=()=>loadBoard(cursor)
 $('#announcement').oninput=()=>{dirty=true}

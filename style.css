@@ -289,3 +289,21 @@ dialog:has(#boardPanel:not([hidden])){width:min(94vw,760px);max-width:none;max-h
 #letterToggle:after{content:'⌄';font-size:16px;line-height:1}
 #letterToggle[aria-expanded=true]:after{transform:rotate(180deg)}
 @media(max-width:540px){#pinnedNote{padding:14px 15px 10px}#pinnedText p,#pinnedText li{font-size:15px}}
+
+/* Version history on the gate board */
+#releaseLog{margin-top:14px;padding:16px 22px;background:#fcfcf4;border:1px solid #d8dac7;border-left:4px solid var(--green);box-shadow:0 3px 7px #6f452710}
+#releaseLog h3{margin:0 0 10px;color:var(--green);font-size:14px;letter-spacing:.09em}
+.releaseDay{display:grid;grid-template-columns:145px 1fr;gap:10px;align-items:baseline}
+.releaseDay+.releaseDay{border-top:1px solid #e3e5d8;margin-top:9px;padding-top:9px}
+.releaseDay time{font:600 16px Georgia,serif;color:#294c41}
+.releaseDay span{margin-left:10px;padding:3px 7px;border-radius:5px;background:#f3e9d6;color:#79521e;font-size:12px;white-space:nowrap}
+.releaseDay.live span{background:#e0eee5;color:#195346}
+.releaseDay ul{margin:0;padding-left:1.1em;list-style:disc}
+.releaseDay li{display:list-item;overflow-wrap:anywhere;border:0;padding:0;font-size:15px;line-height:1.7}
+.releaseDay li::marker{color:#79968a}
+#boardPanel #allReleases{padding:0;margin:8px 0 0;min-height:28px}
+@media(max-width:540px){
+ #releaseLog{padding:13px 15px}
+ .releaseDay{grid-template-columns:1fr;gap:5px}
+ .releaseDay li{font-size:14px}
+}
