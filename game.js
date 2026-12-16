@@ -7,6 +7,9 @@ import * as T from './vendor/three.module.min.js'
 import {scene,cycleLight,camera,renderer,pi,followSun,atmosphere,clear,setLight,lightIndex,setBrightness,shadowQuality,viewDistance,viewScale} from './scene.js'
 import {setTreeDetail,setGrass} from './landscape.js'
 import {student,shuttle} from './avatar.js'
+import {isGuanghua} from './architecture.js'
+import {achievements} from './achievements.js'
+import {wardrobe} from './wardrobe.js'
 import {makeRoutes,advance} from './traffic.js'
 import {settings,schema,update as change,onSettings,needsReload,reset as resetSettings} from './settings.js'
 const $=id=>document.getElementById(id)
@@ -33,6 +36,7 @@ const icons={
  bike:'<circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="m5 16 4-7h7l-5 7H5m6 0L8 6H6m13 10L15 4h3"/>',
  scooter:'<circle cx="5.5" cy="17.5" r="2.8"/><circle cx="18.5" cy="17.5" r="2.8"/><path d="M8.3 17.5h6.4l1.6-9.5M14 4h3.5M16.6 6.2 18.5 17.5M4 13h6.5l1.5 4.5M13 5l-1 3"/><path d="M15.5 13.5 20 9" stroke-width="1.6"/>',
  flag:'<path d="M5 22V4q3-2 7 0t8 0v10q-4 2-8 0t-7 0"/>',
+ trophy:'<path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3.5q0 5 4 5.8M17 5h3.5q0 5-4 5.8M12 14v4M8 21h8l-1-3H9Z"/>',
  gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.6"/>'
 }
 const svg=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">'+icons[name]+'</svg>'
@@ -42,7 +46,10 @@ const portrait=()=>innerWidth/innerHeight<=.8
 const player=student()
 const pos=player.root.position
 const drawSilk=silk(scene)
-const air=movement(pos,airStatus)
+const air=movement(pos,airStatus,anchor=>{
+ if(!isGuanghua(anchor.building))return
+ ach.swing();award()
+})
 const marker=new T.Group()
 const halo=new T.Mesh(new T.RingGeometry(.73,1,40),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide,depthTest:false}))
 const core=new T.Mesh(new T.CircleGeometry(.76,40),new T.MeshBasicMaterial({color:0x165ce2,side:T.DoubleSide,depthTest:false}))
@@ -301,46 +308,54 @@ function popup(id){
 }
 function close(){
  panel.close()
- if(dressing){dressing=false;player.root.rotation.y=.22;applyOutfit(outfit)}
+ if(dressing){dressing=false;turning=null;player.root.rotation.y=.22;closet.cancel()}
 }
 panel.oncancel=e=>{e.preventDefault();close()}
 panel.onclick=e=>{
  // Only clicks on the backdrop land on the dialog itself. Keyboard-activated
  // buttons report (0,0), so the rectangle test alone would close the panel.
- if(e.target!==panel)return
+ // In the wardrobe the backdrop turns the model instead.
+ if(e.target!==panel||dressing)return
  const b=panel.getBoundingClientRect()
  if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()
 }
 panel.querySelector('.close').onclick=close
 $('help').onclick=()=>popup('instructions')
-const colors=[
- ['发色','#252439','#733924','#d59347','#526882','#c87987'],
- ['上衣','#fff7e7','#2764bd','#df4535','#57967b','#fec554'],
- ['背包','#ff9c19','#243354','#bd3b26','#6e9fc9','#b887ce']
-]
-let outfit=load('outfit',[1,1,1]),draft
-function applyOutfit(vals){
- colors.forEach((choices,i)=>player.colors[i].color.set(choices[vals[i]]))
+// Wardrobe preview: the model turns to its front or back after a choice and
+// can be dragged round on the backdrop. A drag leaves it where it was let go.
+const FRONT=pi-.39,BACK=.33
+let turning=null,spinDrag=null
+function turnTo(side){turning=side==='back'?BACK:FRONT}
+function openCloset(focus){
+ if(playing)return
+ if(panel.open)panel.close()
+ dressing=true;player.root.rotation.y=FRONT;turning=null
+ popup('closet');closet.open(focus)
 }
-applyOutfit(outfit)
-function swatches(){
- $('options').replaceChildren()
- colors.forEach(([label,...palette],i)=>{
-   let line=document.createElement('div');line.textContent=label
-   palette.forEach((c,j)=>{
-     let b=document.createElement('button')
-     b.style.background=c;b.classList.toggle('selected',draft[i]===j+1)
-     b.setAttribute('aria-label',label+(j+1))
-     b.onclick=()=>{draft[i]=j+1;applyOutfit(draft);swatches();player.root.rotation.y=i===2?.33:pi-.39}
-     line.append(b)
-   })
-   $('options').append(line)
- })
+$('custom').onclick=()=>openCloset()
+$('save').onclick=()=>{
+ if(!closet.commit())return
+ dressing=false;turning=null;panel.close();player.root.rotation.y=.22
+ firstPerson=false;$('perspective').classList.add('active')
 }
-$('custom').onclick=()=>{
- dressing=true;draft=[...outfit];swatches();player.root.rotation.y=pi-.39;popup('closet')
+panel.addEventListener('pointerdown',e=>{
+ if(!dressing||e.target!==panel)return
+ const b=panel.getBoundingClientRect()
+ if(e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom)return
+ e.preventDefault()
+ spinDrag={id:e.pointerId,x:e.clientX};turning=null
+ try{panel.setPointerCapture(e.pointerId)}catch{}
+})
+panel.addEventListener('pointermove',e=>{
+ if(spinDrag?.id!==e.pointerId)return
+ player.root.rotation.y+=(e.clientX-spinDrag.x)*.012;spinDrag.x=e.clientX
+})
+for(const type of ['lostpointercapture','pointerup','pointercancel'])panel.addEventListener(type,e=>{if(spinDrag?.id===e.pointerId)spinDrag=null})
+function trophies(){
+ closet.trophies(!playing)
+ popup('trophies')
 }
-$('save').onclick=()=>{outfit=draft;save('outfit',outfit);close();firstPerson=false;$('perspective').classList.add('active')}
+$('trophyButton').onclick=$('trophyHome').onclick=trophies
 // riding is false, 'bike' or 'ebike'.
 function mount(state){
  riding=state||false
@@ -368,7 +383,7 @@ function play(on,fromMap=false){
  air.reset()
  setAerial(false)
  playing=on;selected=null
- if(!on)guests?.home()
+ if(!on){guests?.home();ach.save()}
  $('home').hidden=$('haze').hidden=on
  $('hud').hidden=!on
  $('toast').style.opacity=0
@@ -388,7 +403,22 @@ $('ebike').onclick=()=>toggleBike('ebike')
 $('jump').onclick=jump
 const gate=stops.findIndex(([name])=>name==='复旦正门')
 const guests=guestbook({scene,camera,gate:stops[gate],groundHeight,popup,close,go:()=>travel(gate)})
-const found=new Set(load('visited',[]))
+// Check-ins are read and validated first, then any reward they already earn
+// is granted, and only then is the saved look applied.
+const visited=load('visited',[])
+const found=new Set(Array.isArray(visited)?visited.filter(i=>Number.isInteger(i)&&i>=0&&i<stops.length):[])
+const ach=achievements({load,save,landmarks:()=>found.size,landmarkGoal:stops.length})
+ach.check()
+const closet=wardrobe({player,ach,load,save,tone,$,onTurn:turnTo,openCloset})
+// New achievements keep the current outfit; each banner is shown once.
+function award(){
+ const fresh=ach.check()
+ if(fresh.length){closet.dots();closet.announce(fresh)}
+}
+// Rewards granted earlier but never announced, e.g. backfilled from old check-ins.
+closet.announce(ach.pending())
+addEventListener('pagehide',()=>ach.save())
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ach.save()})
 const medals=stops.map(([,x,z])=>{
  const star=new T.Group()
  const gold=new T.MeshStandardMaterial({color:0xffb821,emissive:0xbc5f00,metalness:.2})
@@ -414,6 +444,7 @@ function discover(t){
    if(d<nearest&&!locationName.endsWith(" · 观察点")){nearest=d;place=name}
    if(!air.mode&&!air.onRoof&&!air.falling&&d<2.85&&!found.has(i)){
     found.add(i);save('visited',[...found]);progress();m.visible=false
+    award()
     notice((found.size===stops.length?'全部地标已集齐！':'打卡成功 · ')+name+'\n'+info)
     ;[523,659,784,1046].forEach((f,j)=>tone(f,j*.1,.63))
    }
@@ -633,8 +664,14 @@ function update(dt,t){
   if(air.mode){
     const lift=down('Space','TouchUp')-down('KeyC','TouchDown')
     const boost=!!down('ShiftLeft','ShiftRight')||held.has('TouchFast')
+    const flying=air.mode==='flight',x0=pos.x,y0=pos.y,z0=pos.z
     // The chase camera looks slightly down in level flight.
     air.step(dt,{x,z,yaw,pitch,lift,boost,level:firstPerson?0:.3})
+    // Flight distance: whole frames spent in flight mode, not swings, glides or landings.
+    if(flying&&air.mode==='flight'){
+      const d=Math.hypot(pos.x-x0,pos.y-y0,pos.z-z0)
+      if(d<95*dt+.1)ach.flight(d)
+    }
     player.root.rotation.y=yaw
     swingOffset+=((air.mode==='swing'||air.mode==='coast'?.29:0)-swingOffset)*(1-Math.exp(-dt*6))
     const labels=$('airInfo').children
@@ -658,6 +695,11 @@ function update(dt,t){
     let dir=Math.atan2(-dx,-dz)-player.root.rotation.y
     player.root.rotation.y+=Math.atan2(Math.sin(dir),Math.cos(dir))*Math.min(1,dt*16)
     step=air.walk(dt,dx,dz)
+    // Cycling distance: the bicycle only, never the e-bike.
+    if(riding==='bike'&&!air.mode){
+      const d=Math.hypot(pos.x-x0,pos.z-z0)
+      if(d<8*dt+.05)ach.bike(d)
+    }
     walking+=step
     if(!riding&&!air.falling&&walking>.736){tone(104,0,.093,.04);walking%=.736}
   }else air.walk(dt,0,0)
@@ -670,8 +712,15 @@ function update(dt,t){
    grade=T.MathUtils.clamp(Math.atan2(front-rear,1.14),-.4,.4)
    pos.y+=T.MathUtils.clamp(.5*(front+rear)-pos.y+.04,-.055,.08)
  }
+ if(dressing&&turning!==null&&!spinDrag){
+   const r=player.root.rotation.y,gap=Math.atan2(Math.sin(turning-r),Math.cos(turning-r))
+   player.root.rotation.y=Math.abs(gap)<.002?turning:r+gap*Math.min(1,dt*7)
+   if(Math.abs(gap)<.002)turning=null
+ }
  player.animate(t,step,riding,0,grade,air)
  discover(t)
+ award()
+ ach.tick()
  guests?.tick(pos,playing&&!air.mode&&!air.falling&&!air.onRoof&&pos.y-groundHeight(pos.x,pos.z)<.5,playing&&!panel.open,activeInput)
 }
 // Settings page. Controls are generated from the schema; every change is

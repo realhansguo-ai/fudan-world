@@ -10,7 +10,7 @@
 <!-- Contact: fill in either or both. Empty values are not shown. -->
 <meta name="contact-email" content="realhansguo@gmail.com">
 <meta name="contact-home" content="https://hansguo-site.brain-plus.workers.dev/">
-<link rel="stylesheet" href="style.css?v=e965dddba595">
+<link rel="stylesheet" href="style.css?v=6e8fdd090ebf">
 </head>
 <body>
 <canvas id="world"></canvas>
@@ -39,12 +39,14 @@
 <div><span>漫游起点</span><strong id="origin"></strong></div>
 <button class="glass" id="next" aria-label="下一个起点"><i data-icon="down"></i></button>
 </div>
+<button class="glass" id="trophyHome"><i data-icon="trophy"></i>我的成就</button>
 <button class="glass" id="custom"><i data-icon="shirt"></i>角色装扮</button>
 </main>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <div id="hud" hidden>
 <button id="minimap" aria-label="展开校园地图"><canvas id="radar" width="284" height="284"></canvas></button>
-<button id="progress" class="glass"><i data-icon="flag"></i><span></span></button>
+<div id="pills"><button id="progress" class="glass"><i data-icon="flag"></i><span></span></button>
+<button class="glass" id="trophyButton" aria-label="我的成就" title="我的成就"><i data-icon="trophy"></i></button></div>
 <div class="keys glass" id="groundKeys"><kbd>WASD</kbd> 移动 <span class="roadHint"><kbd>B</kbd>/<kbd>N</kbd> 骑车</span><span class="roofHint"><kbd>空格</kbd> 跳跃</span> <kbd>G</kbd> 飞行 <kbd>左/右键</kbd> 蛛丝 <kbd>F</kbd> 视角 <kbd>M</kbd> 地图</div>
 <div id="airInfo" class="glass" hidden><strong></strong><span></span><span></span></div>
 <div id="airKeys" class="keys glass" hidden></div>
@@ -68,6 +70,7 @@
 </div>
 </div>
 <div id="toast" role="status"></div>
+<div id="award" role="status" aria-live="polite" hidden><div class="awardCard"><i class="awardIcon"></i><div><small>成就达成</small><strong></strong><span></span></div></div></div>
 <dialog id="panel">
 <button class="close" aria-label="关闭"><i data-icon="close"></i></button>
 <section id="boardPanel" hidden>
@@ -112,6 +115,7 @@
 <li>高速飞行 · 降落到屋顶或地面 <span>G</span></li>
 <li>上升 · 下降 · 加速 <span>空格 · C · Shift</span></li><li>飞行中低头前进俯冲 · 抬头前进爬升 <span>W + 鼠标</span></li>
 <li>左手蛛丝 · 右手蛛丝 <span>按住鼠标左键 · 右键（或 Q · E）</span></li><li>双手双丝 · 松开一侧 · 全部松开 <span>同时按住 · 放开一键 · 都放开抛出</span></li>
+<li>我的成就 · 角色装扮 <span>地标进度旁的奖杯 · 首页</span></li>
 <li>光照切换 · 设置 <span>L · O</span></li><li>打开校园地图 · 俯瞰校园 <span>M · V</span></li><li>切换第一、第三人称 <span>F</span></li><li>返回首页 <span>Esc</span></li></ul>
 <p>点击画面锁定鼠标，按 Esc 解锁。左手蛛丝挂向左前方，右手挂向右前方；两手同时挂住时收丝更快、速度更高。松开一侧只放掉那根丝，两侧都松开就被抛出滑翔。飞行时松开方向键可悬停，降到空地上会自动落地，空中按 G 可切换到飞行。</p>
 <p>触屏用左侧摇杆移动，滑动屏幕转向。点纸飞机起飞或降落，长按蛛网摆荡。飞到楼顶上方再次降落即可在屋顶行走，跳跃能越过矮墙。飞行中按住上下箭头升降，双右箭头加速。</p>
@@ -127,7 +131,15 @@
 </section>
 <section id="closet">
 <h2>角色装扮</h2><div id="options"></div>
-<button class="primary" id="save">完成装扮</button>
+<div id="closetFoot">
+<p id="lockNote" role="status" hidden></p>
+<div class="closetActions"><button id="restoreOwned" hidden>恢复已拥有装扮</button><button class="primary" id="save">完成装扮</button></div>
+</div>
+</section>
+<section id="trophies">
+<h2>我的成就</h2>
+<div class="trophySummary"><div><strong id="trophyDone"></strong><span>已完成</span></div><div><strong id="trophyRewards"></strong><span>限定装扮</span></div></div>
+<div id="trophyList"></div>
 </section>
 <section id="campus">
 <div class="mapmenu"><h2>邯郸校区</h2><p id="mapHint"></p>
@@ -149,7 +161,7 @@
     "./avenues.js": "./avenues.js?v=19a2318805ec",
     "./relief.js": "./relief.js?v=590c733d5389",
     "./layout.js": "./layout.js?v=ce5740320b78",
-    "./air.js": "./air.js?v=489999bc3341",
+    "./air.js": "./air.js?v=19efb7cc1e54",
     "./traffic.js": "./traffic.js?v=3f1cf658c10b",
     "./fields.js": "./fields.js?v=efff57ca6f6c",
     "./paving.js": "./paving.js?v=370f7e121281",
@@ -165,16 +177,18 @@
     "./streetscape.js": "./streetscape.js?v=0967d4bdd87e",
     "./garden.js": "./garden.js?v=bf1a51dd4b97",
     "./gate-inscription.js": "./gate-inscription.js?v=bc6b9f278948",
-    "./architecture.js": "./architecture.js?v=6c2f9077896b",
+    "./architecture.js": "./architecture.js?v=8fe110f4f9c6",
     "./directory.js": "./directory.js?v=6a5592522825",
     "./navigation.js": "./navigation.js?v=4e74dcb623ff",
     "./scene.js": "./scene.js?v=f6756962572b",
-    "./avatar.js": "./avatar.js?v=28fde9aec8d4",
+    "./avatar.js": "./avatar.js?v=a87ba7a684e6",
+    "./achievements.js": "./achievements.js?v=ff41628145d6",
+    "./wardrobe.js": "./wardrobe.js?v=490140258de3",
     "./silk.js": "./silk.js?v=5b267f10b780",
     "./visitor-count.js": "./visitor-count.js?v=df2c979d2ce5",
     "./noticeboard.js": "./noticeboard.js?v=d69b4f50db46",
     "./guestbook.js": "./guestbook.js?v=09f7063ae60d"
   }
 }</script>
-<script type="module" src="game.js?v=1c470b04367c"></script>
+<script type="module" src="game.js?v=923e94415337"></script>
 </body></html>
