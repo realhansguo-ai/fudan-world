@@ -13,6 +13,9 @@ import * as T from './vendor/three.module.min.js'
 import {settings} from './settings.js'
 import {features,roads,bounds,pond,streets,registerSteps} from './layout.js'
 
+// Guanghua Tower: the twin towers and the five podium parts in gis/world-buildings.csv.
+export const guanghuaParts=new Set([301674304,498705155,498705156,498705157,498705158,498705159])
+export const isGuanghua=id=>guanghuaParts.has(id)
 // Shared vertex buffers for facades, roofs, pavements and ground surfaces.
 class Surface{
  constructor(){this.vertices=[];this.colours=[];this.uv=[]}
@@ -156,7 +159,7 @@ export function buildCampus(scene,api){
    }
    if(f.layer!=='building'||f.name==='老校门'||surveyed(f.id)||f.id===301674311)continue
    const [l,t,r,b]=bounds(p[0])
-   const gh=f.id===301674304||f.id>=498705155&&f.id<=498705159
+   const gh=isGuanghua(f.id)
    const old=f.name==='相辉堂'||f.name==='子彬院'
    const record=museum[f.id],grade=record?record.grade-2.89:0
    const levels=record?record.storeys:[302532394,302532395,1423491900].includes(f.id)?1:f.levels||(old?2:Math.max(b-t,r-l)<13?1:/体育馆|游泳馆/.test(f.name)?4:
@@ -188,7 +191,8 @@ export function buildCampus(scene,api){
     solid.wall(a,b,h,h+.47,old?ivory:0xeddfc9)
    }
    solid.face(p,h+.47,top)
-   roof(p,f.id===20462552?10.12:h+.47)
+   // Hook points on the Guanghua roofs keep the id of their part.
+   roof(p,f.id===20462552?10.12:h+.47,true,null,gh?f.id:undefined)
    if(gh&&!tall){
     for(const ring of p)for(let i=1;i<ring.length;i++){
      const [ax,az]=ring[i-1],[bx,bz]=ring[i],len=Math.hypot(bx-ax,bz-az)

@@ -9,11 +9,16 @@ function bucket(i,j){
  if(!grid.has(k))grid.set(k,{roofs:[],points:[]})
  return grid.get(k)
 }
-export function branch(x,z,y){
- if(y>6)bucket(cell(x),cell(z)).points.push(new Vector3(x,y,z))
+// building: the id of the footprint whose roof edge supplies this hook point.
+// Tree branches and other hooks leave it undefined.
+export function branch(x,z,y,building){
+ if(y<=6)return
+ const q=new Vector3(x,y,z)
+ if(building!==undefined)q.building=building
+ bucket(cell(x),cell(z)).points.push(q)
 }
 export const silhouettes=[]
-export function roof(polygon,y,hook=true,surface=null){
+export function roof(polygon,y,hook=true,surface=null,building){
  if(hook)silhouettes.push({polygon,y})
  const [l,t,r,b]=bounds(polygon[0])
  const item={polygon,y,surface,l,t,r,b}
@@ -22,7 +27,7 @@ export function roof(polygon,y,hook=true,surface=null){
  if(!hook)return
  for(const ring of polygon)for(let i=1;i<ring.length;i++){
    const [x,z]=ring[i-1],[u,v]=ring[i],n=Math.ceil(Math.hypot(x-u,z-v)/9)
-   for(let j=0;j<n;j++)branch(x+(u-x)*j/n,z+(v-z)*j/n,y)
+   for(let j=0;j<n;j++)branch(x+(u-x)*j/n,z+(v-z)*j/n,y,building)
  }
 }
 // Use the same local axes, ridge and hip cuts as the rendered tiles.
@@ -114,7 +119,10 @@ function landing(p){
    }
  }
 }
-export function movement(p,signal=()=>{}){
+// swung(anchor,hand) fires once per attachment, the first time a hand's strand
+// carries the player SWING metres while it stays hooked to that anchor.
+const SWING=.5
+export function movement(p,signal=()=>{},swung=()=>{}){
  const v=new Vector3(),radial=new Vector3(),prev=new Vector3()
  let mode='',takeoff=0,goal=null
  let limit=false,exitGate=0,deck=false,fall=false
@@ -175,8 +183,8 @@ export function movement(p,signal=()=>{}){
  }
  // One strand per hand. Each holds, attaches and lets go independently.
  const hands={
-   left:{side:-1,holding:false,anchor:null,length:0,age:0,timer:0,old:null},
-   right:{side:1,holding:false,anchor:null,length:0,age:0,timer:0,old:null}
+   left:{name:'left',side:-1,holding:false,anchor:null,length:0,age:0,timer:0,old:null,carried:null,travel:0,swung:false},
+   right:{name:'right',side:1,holding:false,anchor:null,length:0,age:0,timer:0,old:null,carried:null,travel:0,swung:false}
  }
  const both=[hands.left,hands.right]
  const other=hand=>hand===hands.left?hands.right:hands.left
@@ -213,7 +221,7 @@ export function movement(p,signal=()=>{}){
    hand.timer=.15
    if(!q)return false
    const first=!mode,joining=mode==='swing'&&other(hand).anchor
-   hand.anchor=q;hand.old=q;hand.age=0
+   hand.anchor=q;hand.old=q;hand.age=0;hand.travel=0;hand.swung=false
    hand.length=radial.copy(p).sub(q).setY(p.y+1-q.y).length()
    if(first||mode==='flight'||mode==='landing'){
      v.clampLength(0,32)
@@ -323,6 +331,8 @@ export function movement(p,signal=()=>{}){
        }
        v.clampLength(0,hands.left.anchor&&hands.right.anchor?54:48)
      }
+     // Strands still hooked after the pivot checks carry this substep's move.
+     for(const hand of both)hand.carried=mode==='swing'?hand.anchor:null
      prev.copy(p)
      p.addScaledVector(v,h)
      if(p.y>225){p.y=225;v.y=Math.min(0,v.y)}
@@ -345,6 +355,14 @@ export function movement(p,signal=()=>{}){
          for(const hand of both)hand.timer=.18
          change('coast')
        }
+     }
+     // Credit the actual displacement, after the wall checks, to each strand
+     // that was hooked to the same anchor throughout the substep.
+     const moved=p.distanceTo(prev)
+     if(moved>0)for(const hand of both){
+       if(!hand.carried||hand.anchor!==hand.carried)continue
+       hand.travel+=moved
+       if(!hand.swung&&hand.travel>=SWING){hand.swung=true;swung(hand.anchor,hand.name)}
      }
      // Resolve downward crossings at the feet, never at the padded
      // wall radius. A player below an overhang can still reach the ground.
