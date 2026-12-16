@@ -30,6 +30,7 @@
 <h1>Fudan World</h1>
 <p class="caption">复旦世界</p>
 </div>
+<button class="glass" id="guestTotal" hidden>复旦访客簿</button>
 <div class="actions">
 <button class="primary" id="start"><i data-icon="play"></i>开始漫游 <span lang="en">Play</span></button>
 </div>
@@ -48,6 +49,7 @@
 <div id="airInfo" class="glass" hidden><strong></strong><span></span><span></span></div>
 <div id="airKeys" class="keys glass" hidden></div>
 <div id="stick"><div></div></div>
+<button class="glass" id="guestButton" hidden>正门签到 · R</button>
 <div id="gear">
 <button id="flight" class="glass" title="高速飞行 / 降落 (G)" aria-label="高速飞行或降落"><i data-icon="wing"></i></button>
 <button id="web" class="glass" title="按住荡蛛丝 (鼠标左/右键 · Q/E)" aria-label="按住荡蛛丝"><i data-icon="web"></i></button>
@@ -65,6 +67,16 @@
 <div id="toast" role="status"></div>
 <dialog id="panel">
 <button class="close" aria-label="关闭"><i data-icon="close"></i></button>
+<section id="guestPanel" hidden>
+<h2>复旦访客簿</h2>
+<canvas id="postcard" width="1080" height="740" aria-label="复旦正门签到纪念卡" hidden></canvas>
+<p id="guestStatus" role="status"></p>
+<button id="guestAction"></button>
+<a id="downloadStamp" hidden>保存纪念卡片</a>
+<label><input type="checkbox" id="guestOpt"> 允许匿名统计游玩人数</label>
+<small>活跃游玩满 15 秒后计入首页人数。主动签到另计，两者使用同一随机浏览器编号，服务端保存编号摘要和日期，不记录路线。清除网站数据后可能获得新编号。</small>
+<button id="guestDone">返回</button>
+</section>
 <section id="instructions">
 <h2>操作指南</h2>
 <ul>

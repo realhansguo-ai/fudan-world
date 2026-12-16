@@ -198,3 +198,19 @@ dialog:has(#prefs:not([hidden])){max-width:min(94vw,600px);max-height:88vh;overf
 .contact a{color:var(--blue);font-weight:600;text-decoration:none;margin-left:4px}
 .contact a:hover{text-decoration:underline}
 .contact a+a::before{content:'·';color:#9aa3b5;margin:0 8px 0 0}
+
+/* Visitor book */
+#guestTotal,#guestButton{position:absolute;left:50%;translate:-50% 0;white-space:nowrap;padding:9px 17px;font-size:14px;letter-spacing:.04em}
+#guestTotal{bottom:6.2%}
+#guestTotal:before{content:'';width:6px;height:6px;border-radius:50%;background:#efd393}
+#guestButton{top:16%;padding:12px 20px;background:#742632ed;color:#fff8df}
+#guestPanel{text-align:center}
+#guestPanel h2{font:600 25px "Songti SC",serif;letter-spacing:.12em;color:var(--blue)}
+#postcard{width:100%;border-radius:8px;display:block}
+#guestAction,#downloadStamp,#guestDone{display:block;width:100%;padding:12px;border-radius:14px;background:var(--blue);color:white;text-decoration:none;font-weight:600}
+#guestPanel label,#guestPanel small{display:block;text-align:left}
+#guestPanel label{font-size:14px;margin:18px 0 6px}
+#guestOpt{accent-color:var(--blue);vertical-align:middle}
+#guestDone{margin-top:14px;color:var(--ink);background:#f1eee6}
+@media(max-aspect-ratio:4/5){#guestTotal{bottom:calc(24% + max(7vh,48px) + 12px);font-size:12px}#guestButton{top:65px;left:auto;right:4%;translate:none;padding:10px 16px}}
+@media(max-height:550px){#guestTotal{bottom:calc(18% + 50px);font-size:12px;padding:6px 14px}#guestButton{top:21%}}

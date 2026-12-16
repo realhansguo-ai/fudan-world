@@ -1,0 +1,82 @@
+import {dashboard} from './dashboard.mjs'
+
+const dayAt = ms => new Date(ms+8*3600000).toISOString().slice(0,10)
+const hash = async value => {
+  const data = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))
+  return Array.from(new Uint8Array(data),x=>x.toString(16).padStart(2,'0')).join('')
+}
+const total = 'SELECT played FROM totals WHERE id=1'
+async function summary(db,now) {
+  const since=dayAt(now-13*86400000)
+  const [all,stamps,active,first,checks]=await db.batch([
+    db.prepare(total),
+    db.prepare('SELECT count(*) AS n FROM stamps'),
+    ...['daily','players','stamps'].map(table=>db.prepare(
+      'SELECT day,count(*) AS n FROM '+table+' WHERE day>=? GROUP BY day'
+    ).bind(since))
+  ])
+  const count=(result,day)=>result.results.find(row=>row.day===day)?.n??0
+  const days=Array.from({length:14},(_,i)=>{
+    const day=dayAt(now-i*86400000)
+    return {day,active:count(active,day),first:count(first,day),checks:count(checks,day)}
+  })
+  return {played:all.results[0].played,stamps:stamps.results[0].n,days}
+}
+
+export default {
+  async fetch(req,env) {
+    const url=new URL(req.url),path=url.pathname,origin=req.headers.get('Origin')
+    const headers={
+      'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+      'Referrer-Policy':'no-referrer','Vary':'Origin'
+    }
+    const json=(data,status=200)=>Response.json(data,{status,headers})
+    const error=status=>json({error:status},status)
+    if(path==='/admin'&&req.method==='GET'){
+      const nonce=crypto.randomUUID()
+      return new Response(dashboard(nonce),{headers:{...headers,
+        'Content-Type':'text/html; charset=utf-8','X-Robots-Tag':'noindex',
+        'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'"
+      }})
+    }
+    const admin=path==='/api/admin'
+    if(origin&&origin!==url.origin){
+      if(admin||origin!==env.GAME_ORIGIN)return error(403)
+      headers['Access-Control-Allow-Origin']=origin
+      headers['Access-Control-Allow-Headers']='Content-Type'
+      headers['Access-Control-Allow-Methods']='GET, POST'
+      headers['Access-Control-Max-Age']='3600'
+    }
+    if(req.method==='OPTIONS')return new Response(null,{status:204,headers})
+    try {
+      const db=env.DB,now=Date.now(),day=dayAt(now)
+      if(path==='/api/total'&&req.method==='GET')return json(await db.prepare(total).first())
+      if(!admin&&path!=='/api/play'&&path!=='/api/stamp')return error(404)
+      const key=(admin?'admin:':'game:')+(req.headers.get('CF-Connecting-IP')||'local')
+      if(!(await env.LIMIT.limit({key})).success)return error(429)
+      if(admin){
+        if(req.method!=='GET'||!env.ADMIN_KEY||req.headers.get('Authorization')!=='Bearer '+env.ADMIN_KEY)return error(401)
+        return json(await summary(db,now))
+      }
+      if(req.method!=='POST')return error(405)
+      if(!origin||req.headers.get('Content-Type')!=='application/json')return error(403)
+      if(!req.headers.has('Content-Length')||Number(req.headers.get('Content-Length'))>100)return error(413)
+      const id=await req.json().catch(()=>null)
+      if(typeof id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id))return error(400)
+      const visitor=await hash(id)
+      if(path==='/api/play'){
+        const results=await db.batch([
+          db.prepare('INSERT OR IGNORE INTO players(visitor,day) VALUES(?,?)').bind(visitor,day),
+          db.prepare('INSERT OR IGNORE INTO daily(day,visitor) VALUES(?,?)').bind(day,visitor),
+          db.prepare(total)
+        ])
+        return json({...results[2].results[0],day})
+      }
+      const [,stamp]=await db.batch([
+        db.prepare('INSERT OR IGNORE INTO stamps(visitor,day) VALUES(?,?)').bind(visitor,day),
+        db.prepare('SELECT number,day FROM stamps WHERE visitor=?').bind(visitor)
+      ])
+      return json(stamp.results[0])
+    }catch{return error(503)}
+  }
+}

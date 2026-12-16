@@ -1,0 +1,18 @@
+name = "fudan-world-visitors"
+main = "worker.mjs"
+compatibility_date = "2026-04-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+GAME_ORIGIN = "https://realhansguo-ai.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fudan-world-visitors"
+database_id = "e8c5c037-ca51-4c21-bf11-e442cfa00f02"
+
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "6121601"
+simple = { limit = 60, period = 60 }

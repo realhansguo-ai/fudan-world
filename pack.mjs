@@ -1,7 +1,7 @@
 // Assemble a local, double-clickable copy with no build dependencies.
 import {readFile,writeFile} from 'node:fs/promises'
 const read=path=>readFile(new URL(path,import.meta.url),'utf8')
-const parts=['vendor/three.module.min.js','vendor/RoundedBoxGeometry.js','settings.js','campus-data.js','precincts.js','network.js','avenues.js','relief.js','layout.js','air.js','fields.js','paving.js','landscape.js','residences.js','courts.js','blocks.js','studies.js','campus-details.js','outer.js','survey.js','landmarks.js','streetscape.js','garden.js','architecture.js','directory.js','navigation.js','scene.js','avatar.js','silk.js','game.js']
+const parts=['vendor/three.module.min.js','vendor/RoundedBoxGeometry.js','settings.js','campus-data.js','precincts.js','network.js','avenues.js','relief.js','layout.js','air.js','fields.js','paving.js','landscape.js','residences.js','courts.js','blocks.js','studies.js','campus-details.js','outer.js','survey.js','landmarks.js','streetscape.js','garden.js','architecture.js','directory.js','navigation.js','scene.js','avatar.js','silk.js','guestbook.js','game.js']
 const modules={}
 for(const file of parts)modules[file]=await read(file)
 const license=await read('vendor/three.LICENSE')

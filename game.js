@@ -1,3 +1,4 @@
+import {guestbook} from './guestbook.js'
 import {movement,roofAt} from './air.js'
 import {silk} from './silk.js'
 import {radar,mapView} from './navigation.js'
@@ -352,6 +353,7 @@ function play(on){
  air.reset()
  setAerial(false)
  playing=on;selected=null
+ if(!on)guests?.home()
  $('home').hidden=$('haze').hidden=on
  $('hud').hidden=!on
  $('toast').style.opacity=0
@@ -368,6 +370,8 @@ $('back').onclick=()=>play(false)
 $('bike').onclick=()=>toggleBike('bike')
 $('ebike').onclick=()=>toggleBike('ebike')
 $('jump').onclick=jump
+const gate=stops.findIndex(([name])=>name==='复旦正门')
+const guests=guestbook({scene,gate:stops[gate],groundHeight,popup,close,go:()=>travel(gate)})
 const found=new Set(load('visited',[]))
 const medals=stops.map(([,x,z])=>{
  const star=new T.Group()
@@ -408,7 +412,7 @@ function travel(i){
  yaw=player.root.rotation.y=angle
  const offset=i===5?10.4:i===7?10.6:i===2||i===3?12.4:5.4
  pos.set(x+offset*Math.sin(yaw),.04,z+offset*Math.cos(yaw))
- notice(name+(found.has(i)?' · 已打卡':' · 走近金色标记打卡'))
+ notice(name+(i===gate&&guests?' · 可在访客簿签到':found.has(i)?' · 已打卡':' · 走近金色标记打卡'))
 }
 function showMap(){
  mapView(pos,yaw,found,travel,([x,z],name,angle,tilt)=>{
@@ -521,6 +525,8 @@ addEventListener('keydown',e=>{
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
  if(e.repeat)return
  held.add(e.code)
+ if(e.code==='KeyR'){guests?.openNear();return}
+ if(['KeyB','KeyN','KeyG','Space','KeyQ','KeyE','KeyF','KeyV'].includes(e.code))guests?.input()
  if(e.code==='KeyG')flight()
  if(e.code==='KeyE')grip('right','KeyE',true)
  if(e.code==='KeyQ')grip('left','KeyQ',true)
@@ -546,6 +552,7 @@ world.oncontextmenu=e=>{if(playing)e.preventDefault()}
 let lockable=!!world.requestPointerLock
 const locked=()=>document.pointerLockElement===world
 function look(dx,dy,k=1){
+ if(dx||dy)guests?.input()
  k*=settings.sensitivity
  yaw-=dx*.005*k
  if(!aerial)pitch=T.MathUtils.clamp(pitch+dy*.004*k*(settings.invertY?-1:1),-1.46,1.46)
@@ -598,11 +605,12 @@ stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))moveStick(e)}
 stick.onlostpointercapture=()=>{stickX=stickY=0;stick.firstElementChild.style.transform=''}
 const down=(a,b)=>Number(held.has(a)||held.has(b))
 function update(dt,t){
- let step=0
+ let step=0,activeInput=false
  if(playing&&!panel.open){
   let x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+stickX
   let z=down('KeyS','ArrowDown')-down('KeyW','ArrowUp')+stickY
   let len=Math.hypot(x,z)
+  activeInput=len>.08||!!down('Space','TouchUp')||!!down('KeyC','TouchDown')||!!mouseButtons||held.has('TouchWeb')
   if(air.mode){
     const lift=down('Space','TouchUp')-down('KeyC','TouchDown')
     const boost=!!down('ShiftLeft','ShiftRight')||held.has('TouchFast')
@@ -654,6 +662,7 @@ function update(dt,t){
  }
  player.animate(t,step,riding,height,grade,air)
  discover(t)
+ guests?.tick(pos,playing&&!air.mode&&!air.falling&&!air.onRoof&&pos.y-groundHeight(pos.x,pos.z)<.5,playing&&!panel.open,activeInput)
 }
 // Settings page. Controls are generated from the schema; every change is
 // saved and applied at once, except the two that need a reload.
