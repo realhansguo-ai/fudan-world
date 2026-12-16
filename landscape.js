@@ -443,6 +443,8 @@ export const solar={value:new T.Vector3()},twilight={value:0}
 // Night switches on lit windows, lamp pools and the star field. Wet (0..1)
 // darkens and glosses surfaces under rain; ripple time drives the puddles.
 export const night={value:0},wet={value:0},ripple={value:0}
+// Fire (0..1) sets a broad cloud deck alight from below at sundown.
+export const fire={value:0}
 // Pools of lamplight on the ground, in the same plan frame as the far shadows.
 const pools=tile(2048,(c,n)=>{c.fillStyle='#000';c.fillRect(0,0,n,n)},true)
 pools.wrapS=pools.wrapT=T.ClampToEdgeWrapping
@@ -700,9 +702,9 @@ export function terrainMaterial(mat){
 }
 export function daylight(scene){
  const sky=new T.Mesh(new T.SphereGeometry(606,36,20),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{grain:{value:noise},solar,twilight,night,wet,horizon,fogSun:solar,fogGlow:glow},
+  side:T.BackSide,depthWrite:false,uniforms:{grain:{value:noise},solar,twilight,night,wet,fire,horizon,fogSun:solar,fogGlow:glow},
   vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:hazeTint+`varying vec3 v;uniform sampler2D grain;uniform vec3 solar,horizon;uniform float twilight,night,wet;
+  fragmentShader:hazeTint+`varying vec3 v;uniform sampler2D grain;uniform vec3 solar,horizon;uniform float twilight,night,wet,fire;
   float field(vec2 p){
    vec2 k=floor(p),u=fract(p);
    return texture2D(grain,(k+u*u*(3.-2.*u)+.5)/512.).r;
@@ -716,6 +718,19 @@ export function daylight(scene){
    float cosine=max(0.,dot(d,solar));
    vec3 sunset=mix(vec3(1.,.59,.34),vec3(.075,.143,.34),smoothstep(.0,.66,y));
    sky=mix(sky,sunset,twilight*.69);
+   // Burning clouds: a thicker deck, gold toward the sun, crimson and
+   // rose overhead and away from it, with darker cores where it is dense.
+   vec2 heading=normalize(d.xz+1e-5),sunHeading=normalize(solar.xz+1e-5);
+   float facing=dot(heading,sunHeading)*.5+.5;
+   vec3 afterglow=mix(vec3(1.,.5,.22),vec3(.2,.14,.36),pow(smoothstep(0.,.62,y),.7));
+   afterglow=mix(afterglow,vec3(.46,.16,.3),(1.-facing)*smoothstep(.05,.4,y)*.45);
+   vec3 ember=mix(vec3(.82,.15,.1),vec3(1.,.36,.06),facing);
+   ember=mix(ember,vec3(1.,.72,.34),pow(facing,7.)*(1.-smoothstep(.05,.35,y)));
+   ember*=1.-.5*smoothstep(.6,.86,n);
+   ember+=vec3(1.,.62,.3)*pow(max(dot(d,solar),0.),6.)*.6;
+   float deck=smoothstep(.34,.56,n)*smoothstep(.0,.1,y);
+   sky=mix(sky,afterglow,fire);
+   sky=mix(sky,ember*1.45,deck*fire*.96);
    float clear=1.-wet;
    sky+=vec3(1.,.69,.38)*(.39+twilight*.59)*pow(cosine,11.)*clear;
    sky+=(vec3(1.,.8,.57)*pow(cosine,145.)+vec3(1.,.93,.76)*smoothstep(.9997,.99992,cosine))*clear;

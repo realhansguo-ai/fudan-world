@@ -1,7 +1,7 @@
 import {trackAt} from './fields.js'
 import {local,shelters,southPool,units} from './precincts.js'
 import {axes} from './avenues.js'
-import {tree,redwood,planeTree,hedge,forest,contactMap,projectSun,twilight,night,wet,ripple,lampPools,finishMaterial,daylight,drawTrees,glow,horizon} from './landscape.js'
+import {tree,redwood,planeTree,hedge,forest,contactMap,projectSun,twilight,night,wet,fire,ripple,lampPools,finishMaterial,daylight,drawTrees,glow,horizon} from './landscape.js'
 import {rainfall} from './rain.js'
 import {clear,block,features,roads,dist2,inCampus,reserved,pond} from './layout.js'
 import {terrain,bridge,ridge} from './relief.js'
@@ -43,13 +43,16 @@ const ground=new T.Mesh(new T.CircleGeometry(500,24).rotateX(-Math.PI/2),new T.M
 ground.position.y=-2;mirror.add(ground)
 // label, sun direction, sun colour, sun power, sky fill, ground fill, fill power,
 // haze, warmth, exposure, glow toward the sun, ground colour seen in reflections,
-// and darkness. At night the moon takes the sun's place.
+// darkness and burning clouds. At night the moon takes the sun's place.
 const skies=[
- ['日光',[-.74,1,.74],0xfff0da,4,0xd5ebff,0xeddfcb,1.05,0xcbdbe5,0,1.2,0xb7a991,0x6d6c62,0],
- ['夕照',[-1,.41,.48],0xffbf83,4.9,0xc0d3ff,0xf9c9a8,.86,0xe6bda4,1,1.18,0xff9a52,0x6a5448,0],
- ['晨光',[1,.68,.41],0xffe0b0,3.7,0xcbe5ff,0xf5d7b3,1.17,0xd9e3e7,.19,1.2,0xf0c28c,0x6e6a5f,0],
- ['夜晚',[.62,.85,-.5],0xa9bce6,.62,0x4a5f94,0x2b2622,.5,0x161d2b,0,1.25,0x1c2232,0x0b0c0f,1]
+ ['日光',[-.74,1,.74],0xfff0da,4,0xd5ebff,0xeddfcb,1.05,0xcbdbe5,0,1.2,0xb7a991,0x6d6c62,0,0],
+ ['夕照',[-1,.41,.48],0xffbf83,4.9,0xc0d3ff,0xf9c9a8,.86,0xe6bda4,1,1.18,0xff9a52,0x6a5448,0,0],
+ ['晨光',[1,.68,.41],0xffe0b0,3.7,0xcbe5ff,0xf5d7b3,1.17,0xd9e3e7,.19,1.2,0xf0c28c,0x6e6a5f,0,0],
+ ['夜晚',[.62,.85,-.5],0xa9bce6,.62,0x4a5f94,0x2b2622,.5,0x161d2b,0,1.25,0x1c2232,0x0b0c0f,1,0],
+ ['火烧云',[-1,.24,.36],0xff7f4a,4.3,0xd99aae,0xf3a27c,.92,0xe39a80,1,1.14,0xff6a36,0x6b4a40,0,1]
 ]
+// L steps through the day: morning, noon, sunset, burning clouds, night.
+const cycle=[2,0,1,4,3]
 // Overcast replaces the sun with flat, grey light under the clouds.
 const overcast=[0xb9c0c6,0x1a1b1f],drizzle=[[0xa6adb4,0x8e8a84],[0x4b5263,0x2e2b27]]
 const direction=new T.Vector3()
@@ -60,19 +63,19 @@ export const isRaining=()=>raining
 // Rain and night both pull the haze in closer.
 export const fogReach=()=>(raining?.52:1)*(night.value?.82:1)
 export function setRain(on){raining=on;return applySky()}
-export function setLight(i){clock=i-1;return cycleLight()}
+export function setLight(i){clock=i;return applySky()}
 export function cycleLight(){
- clock=(clock+1)%skies.length
+ clock=cycle[(cycle.indexOf(clock)+1)%cycle.length]
  return applySky()
 }
 function applySky(){
- const [label,vector,color,power,skyColor,groundColor,ambient,haze,warmth,preset,scatter,soil,dark]=skies[clock]
+ const [label,vector,color,power,skyColor,groundColor,ambient,haze,warmth,preset,scatter,soil,dark,blaze]=skies[clock]
  exposure=preset
  direction.set(...vector).normalize().multiplyScalar(215)
  sun.color.set(color);sun.intensity=power
  fill.color.set(skyColor);fill.groundColor.set(groundColor);fill.intensity=ambient
  scene.fog.color.set(haze);horizon.value.set(haze);glow.value.set(scatter)
- night.value=dark;wet.value=raining?1:0
+ night.value=dark;wet.value=raining?1:0;fire.value=blaze
  if(raining){
    sun.intensity*=dark?.35:.16
    fill.color.lerp(new T.Color(drizzle[dark][0]),.75);fill.groundColor.lerp(new T.Color(drizzle[dark][1]),.6)
