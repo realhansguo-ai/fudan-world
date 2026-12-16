@@ -286,9 +286,12 @@ export function forest(scene){
    aerial(shader)
    shader.uniforms.leafClearance=leafClearance
    shader.uniforms.sunVector=solar
-   shader.fragmentShader='uniform vec3 sunVector;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.uniforms.leafNight=night
+   shader.uniforms.leafWet=wet
+   shader.fragmentShader='uniform vec3 sunVector;uniform float leafNight,leafWet;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 sunDir=normalize(mat3(viewMatrix)*sunVector);
-     float backlight=pow(max(dot(-normalize(vViewPosition),sunDir),0.),4.);
+     // Sunlight through leaves; the moon and an overcast sky barely show it.
+     float backlight=pow(max(dot(-normalize(vViewPosition),sunDir),0.),4.)*(1.-.9*leafNight)*(1.-.85*leafWet);
      outgoingLight+=backlight*diffuseColor.rgb*vec3(.83,.67,.24);
      #include <opaque_fragment>
    `)
@@ -437,6 +440,25 @@ export function contactMap(){
  shade.needsUpdate=true
 }
 export const solar={value:new T.Vector3()},twilight={value:0}
+// Night switches on lit windows, lamp pools and the star field. Wet (0..1)
+// darkens and glosses surfaces under rain; ripple time drives the puddles.
+export const night={value:0},wet={value:0},ripple={value:0}
+// Fire (0..1) sets a broad cloud deck alight from below at sundown.
+export const fire={value:0}
+// Pools of lamplight on the ground, in the same plan frame as the far shadows.
+const pools=tile(2048,(c,n)=>{c.fillStyle='#000';c.fillRect(0,0,n,n)},true)
+pools.wrapS=pools.wrapT=T.ClampToEdgeWrapping
+export function lampPools(spots){
+ const c=pools.image.getContext('2d')
+ c.setTransform(1.12,0,0,1.12,1130*1.12,696*1.12)
+ c.globalCompositeOperation='lighter'
+ for(const [x,z] of spots){
+   const grad=c.createRadialGradient(x,z,0,x,z,11)
+   grad.addColorStop(0,'#ffffff');grad.addColorStop(.22,'#b4b4b4');grad.addColorStop(.6,'#2e2e2e');grad.addColorStop(1,'#000000')
+   c.fillStyle=grad;c.fillRect(x-11,z-11,22,22)
+ }
+ pools.needsUpdate=true
+}
 // Forward scattering warms the haze toward the sun. The sky dome and every
 // hazed surface use the same function, so the horizon has no visible seam.
 export const glow={value:new T.Color()},horizon={value:new T.Color()}
@@ -461,6 +483,8 @@ export function aerial(shader){
 // Sample in world coordinates so repeated facade bays age independently.
 function weather(shader){
  shader.uniforms.weatherNoise={value:noise}
+ shader.uniforms.uWet=wet
+ shader.uniforms.uNight=night
  shader.vertexShader='varying vec3 siteMetres;\n'+shader.vertexShader.replace('#include <project_vertex>',`
    #ifdef USE_INSTANCING
      siteMetres=(instanceMatrix*vec4(transformed,1.)).xyz;
@@ -469,7 +493,7 @@ function weather(shader){
    #endif
    #include <project_vertex>
  `)
- shader.fragmentShader='varying vec3 siteMetres;uniform sampler2D weatherNoise;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+ shader.fragmentShader='varying vec3 siteMetres;uniform sampler2D weatherNoise;uniform float uWet,uNight;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec3 site=siteMetres;
    vec3 axis=abs(normalize(cross(dFdx(site),dFdy(site))));
@@ -492,6 +516,19 @@ function weather(shader){
      float repair=texture2D(weatherNoise,(floor(gridUV)+.5)/512.).b;
      diffuseColor.rgb*=.91+.17*cloud.g+.094*(repair-.5)-joint*.34;
    }
+   // Blue-grey glazing on walls: about half the rooms are lit after dark.
+   float glassy=smoothstep(.012,.05,diffuseColor.b-diffuseColor.r)*(1.-smoothstep(.12,.3,diffuseColor.g))*(1.-axis.y);
+   vec2 roomCell=floor(vec2(run/3.3,site.y/3.7));
+   float roomHash=fract(sin(dot(roomCell,vec2(12.9898,78.233)))*43758.5453);
+   vec3 roomLight=step(.58,roomHash)*step(.9,site.y)*mix(vec3(1.,.62,.28),vec3(.8,.86,1.),step(.9,roomHash))*(.5+.5*fract(roomHash*7.3));
+   // Rain soaks render and paving darker, more on walls than on roofs.
+   diffuseColor.rgb*=1.-uWet*(.13+.12*(1.-axis.y));
+ `).replace('#include <emissivemap_fragment>',`
+   #include <emissivemap_fragment>
+   totalEmissiveRadiance+=glassy*roomLight*uNight*.62;
+   #ifdef STANDARD
+     roughnessFactor=mix(roughnessFactor,roughnessFactor*.45,uWet);
+   #endif
  `)
 }
 // Painted facades: glazing in the texture is blue-grey, so it turns glossy
@@ -551,11 +588,16 @@ export function terrainMaterial(mat){
   shader.uniforms.uCover={value:cover}
   shader.uniforms.uShade={value:shade}
   shader.uniforms.uCast={value:cast}
+  shader.uniforms.uPools={value:pools}
+  shader.uniforms.uWet=wet
+  shader.uniforms.uNight=night
+  shader.uniforms.uRipple=ripple
   aerial(shader)
   shader.vertexShader='varying vec3 vSite;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSite=vec3(position.x,uv.x,position.z);')
   shader.fragmentShader=`
   varying vec3 vSite;
-  uniform sampler2D uGrain,uShade,uCast,uCover;
+  uniform sampler2D uGrain,uShade,uCast,uCover,uPools;
+  uniform float uWet,uNight,uRipple;
   // 210 x 105 mm running bond. Retain the broad faded tone in flight
   // but filter the mortar and individual brick variation at grazing angles.
   vec3 pavement(vec2 p,float fired,float court,vec3 grains,float rough,float cloud){
@@ -629,19 +671,40 @@ export function terrainMaterial(mat){
     vec2 shadowUV=(p+vec2(1130.,696.))*1.12/2048.;
     float projected=texture2D(uCast,vec2(shadowUV.x,1.-shadowUV.y)).r;
     float farMask=smoothstep(24.,58.,length(cameraPosition-vSite));
-    float softShade=(1.-projected)*farMask;
+    float softShade=(1.-projected)*farMask*(1.-uWet*.8);
     diffuseColor.rgb*=occlusion*(1.-softShade*vec3(1.02,.91,.74));
+    // Rain: paving turns dark and glossy, with standing water in shallow
+    // dips where drops ring outward. Lawns only dampen.
+    // Smooth value noise on 3 m and 1.4 m cells gives rounded, separate pools.
+    vec2 dipGrid=p*.33,dipCell=floor(dipGrid),dipFrac=fract(dipGrid);
+    vec2 fineGrid=p*.71+17.,fineCell=floor(fineGrid),fineFrac=fract(fineGrid);
+    float hollow=texture2D(uGrain,(dipCell+dipFrac*dipFrac*(3.-2.*dipFrac)+.5)/512.).r*.8
+      +texture2D(uGrain,(fineCell+fineFrac*fineFrac*(3.-2.*fineFrac)+.5)/512.).g*.2;
+    float puddle=(lawn||water)?0.:smoothstep(.69,.74,hollow)*smoothstep(.35,1.,uWet);
+    vec2 dropGrid=p*1.7,dropCell=floor(dropGrid);
+    float dropHash=fract(sin(dot(dropCell,vec2(41.3,289.1)))*15731.7);
+    float dropAge=fract(uRipple*1.3+dropHash);
+    float dropRing=abs(length(fract(dropGrid)-.5-(dropHash-.5)*.4)-dropAge*.48);
+    float ripples=(1.-smoothstep(.0,.03,dropRing))*(1.-dropAge);
+    diffuseColor.rgb*=1.-uWet*(lawn?.16:.32)-puddle*.22;
+    surfaceRough=mix(surfaceRough,lawn?.68:.46,uWet);
+    surfaceRough=mix(surfaceRough,.15+ripples*.35,puddle);
+    float pool=texture2D(uPools,vec2(shadowUV.x,1.-shadowUV.y)).r;
   `).replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
-    roughnessFactor=clamp(surfaceRough,.04,1.);
+    roughnessFactor=clamp(surfaceRough,.03,1.);
+  `).replace('#include <emissivemap_fragment>',`
+    #include <emissivemap_fragment>
+    // Street lamps light the ground beneath them, brighter on wet paving.
+    totalEmissiveRadiance+=(diffuseColor.rgb*2.6+uWet*.05+puddle*.12)*vec3(1.,.68,.38)*pool*uNight;
   `)
  }
 }
 export function daylight(scene){
  const sky=new T.Mesh(new T.SphereGeometry(606,36,20),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{grain:{value:noise},solar,twilight,horizon,fogSun:solar,fogGlow:glow},
+  side:T.BackSide,depthWrite:false,uniforms:{grain:{value:noise},solar,twilight,night,wet,fire,horizon,fogSun:solar,fogGlow:glow},
   vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:hazeTint+`varying vec3 v;uniform sampler2D grain;uniform vec3 solar,horizon;uniform float twilight;
+  fragmentShader:hazeTint+`varying vec3 v;uniform sampler2D grain;uniform vec3 solar,horizon;uniform float twilight,night,wet,fire;
   float field(vec2 p){
    vec2 k=floor(p),u=fract(p);
    return texture2D(grain,(k+u*u*(3.-2.*u)+.5)/512.).r;
@@ -655,8 +718,37 @@ export function daylight(scene){
    float cosine=max(0.,dot(d,solar));
    vec3 sunset=mix(vec3(1.,.59,.34),vec3(.075,.143,.34),smoothstep(.0,.66,y));
    sky=mix(sky,sunset,twilight*.69);
-   sky+=vec3(1.,.69,.38)*(.39+twilight*.59)*pow(cosine,11.);
-   sky+=vec3(1.,.8,.57)*pow(cosine,145.)+vec3(1.,.93,.76)*smoothstep(.9997,.99992,cosine);
+   // Burning clouds: a thicker deck, gold toward the sun, crimson and
+   // rose overhead and away from it, with darker cores where it is dense.
+   vec2 heading=normalize(d.xz+1e-5),sunHeading=normalize(solar.xz+1e-5);
+   float facing=dot(heading,sunHeading)*.5+.5;
+   vec3 afterglow=mix(vec3(1.,.5,.22),vec3(.2,.14,.36),pow(smoothstep(0.,.62,y),.7));
+   afterglow=mix(afterglow,vec3(.46,.16,.3),(1.-facing)*smoothstep(.05,.4,y)*.45);
+   vec3 ember=mix(vec3(.82,.15,.1),vec3(1.,.36,.06),facing);
+   ember=mix(ember,vec3(1.,.72,.34),pow(facing,7.)*(1.-smoothstep(.05,.35,y)));
+   ember*=1.-.5*smoothstep(.6,.86,n);
+   ember+=vec3(1.,.62,.3)*pow(max(dot(d,solar),0.),6.)*.6;
+   float deck=smoothstep(.34,.56,n)*smoothstep(.0,.1,y);
+   sky=mix(sky,afterglow,fire);
+   sky=mix(sky,ember*1.45,deck*fire*.96);
+   float clear=1.-wet;
+   sky+=vec3(1.,.69,.38)*(.39+twilight*.59)*pow(cosine,11.)*clear;
+   sky+=(vec3(1.,.8,.57)*pow(cosine,145.)+vec3(1.,.93,.76)*smoothstep(.9997,.99992,cosine))*clear;
+   // Night: deep blue overhead, the city's sodium glow along the horizon,
+   // stars, and a pale moon where the sun would be.
+   vec3 dark=mix(vec3(.052,.07,.118),vec3(.006,.012,.034),pow(smoothstep(-.02,.75,y),.55));
+   dark+=vec3(.19,.105,.05)*pow(1.-y,7.);
+   dark=mix(dark,vec3(.034,.04,.058),smoothstep(.5,.78,n)*smoothstep(0.,.26,y)*.8);
+   vec3 starCell=floor(d*310.);
+   float star=fract(sin(dot(starCell,vec3(12.99,78.23,37.72)))*43758.55);
+   float starLight=smoothstep(.9965,1.,star)*smoothstep(.05,.3,y)*(1.-smoothstep(.45,.7,n));
+   dark+=vec3(.9,.92,1.)*starLight*1.6*clear;
+   dark+=(vec3(.9,.94,1.)*smoothstep(.99955,.99975,cosine)*3.+vec3(.25,.3,.42)*pow(cosine,90.)*.5)*clear;
+   // Rain: a low, even overcast whose underside still holds some texture.
+   vec3 overcast=mix(vec3(.66,.69,.71),vec3(.46,.5,.54),smoothstep(0.,.7,y))*(.9+.2*n);
+   overcast=mix(overcast,vec3(.06,.055,.06)+vec3(.13,.07,.035)*pow(1.-y,3.),night);
+   sky=mix(sky,dark,night);
+   sky=mix(sky,overcast,wet*.94);
    gl_FragColor=vec4(sky,1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>

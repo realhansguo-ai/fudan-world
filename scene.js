@@ -1,7 +1,8 @@
 import {trackAt} from './fields.js'
 import {local,shelters,southPool,units} from './precincts.js'
 import {axes} from './avenues.js'
-import {tree,redwood,planeTree,hedge,forest,contactMap,projectSun,twilight,finishMaterial,daylight,drawTrees,glow,horizon} from './landscape.js'
+import {tree,redwood,planeTree,hedge,forest,contactMap,projectSun,twilight,night,wet,fire,ripple,lampPools,finishMaterial,daylight,drawTrees,glow,horizon} from './landscape.js'
+import {rainfall} from './rain.js'
 import {clear,block,features,roads,dist2,inCampus,reserved,pond} from './layout.js'
 import {terrain,bridge,ridge} from './relief.js'
 import {buildCampus} from './architecture.js'
@@ -41,27 +42,52 @@ const pmrem=new T.PMREMGenerator(renderer),mirror=new T.Scene()
 const ground=new T.Mesh(new T.CircleGeometry(500,24).rotateX(-Math.PI/2),new T.MeshBasicMaterial())
 ground.position.y=-2;mirror.add(ground)
 // label, sun direction, sun colour, sun power, sky fill, ground fill, fill power,
-// haze, warmth, exposure, glow toward the sun, ground colour seen in reflections
+// haze, warmth, exposure, glow toward the sun, ground colour seen in reflections,
+// darkness and burning clouds. At night the moon takes the sun's place.
 const skies=[
- ['日光',[-.74,1,.74],0xfff0da,4,0xd5ebff,0xeddfcb,1.05,0xcbdbe5,0,1.2,0xb7a991,0x6d6c62],
- ['夕照',[-1,.41,.48],0xffbf83,4.9,0xc0d3ff,0xf9c9a8,.86,0xe6bda4,1,1.18,0xff9a52,0x6a5448],
- ['晨光',[1,.68,.41],0xffe0b0,3.7,0xcbe5ff,0xf5d7b3,1.17,0xd9e3e7,.19,1.2,0xf0c28c,0x6e6a5f]
+ ['日光',[-.74,1,.74],0xfff0da,4,0xd5ebff,0xeddfcb,1.05,0xcbdbe5,0,1.2,0xb7a991,0x6d6c62,0,0],
+ ['夕照',[-1,.41,.48],0xffbf83,4.9,0xc0d3ff,0xf9c9a8,.86,0xe6bda4,1,1.18,0xff9a52,0x6a5448,0,0],
+ ['晨光',[1,.68,.41],0xffe0b0,3.7,0xcbe5ff,0xf5d7b3,1.17,0xd9e3e7,.19,1.2,0xf0c28c,0x6e6a5f,0,0],
+ ['夜晚',[.62,.85,-.5],0xa9bce6,.62,0x4a5f94,0x2b2622,.5,0x161d2b,0,1.25,0x1c2232,0x0b0c0f,1,0],
+ ['火烧云',[-1,.24,.36],0xff7f4a,4.3,0xd99aae,0xf3a27c,.92,0xe39a80,1,1.14,0xff6a36,0x6b4a40,0,1]
 ]
+// L steps through the day: morning, noon, sunset, burning clouds, night.
+const cycle=[2,0,1,4,3]
+// Overcast replaces the sun with flat, grey light under the clouds.
+const overcast=[0xb9c0c6,0x1a1b1f],drizzle=[[0xa6adb4,0x8e8a84],[0x4b5263,0x2e2b27]]
 const direction=new T.Vector3()
-let clock=-1,reflection=null,exposure=1,brightness=1
+let clock=-1,reflection=null,exposure=1,brightness=1,raining=false
 export function setBrightness(k){brightness=k;renderer.toneMappingExposure=exposure*brightness}
 export const lightIndex=()=>clock
-export function setLight(i){clock=i-1;return cycleLight()}
+export const isRaining=()=>raining
+// Rain and night both pull the haze in closer.
+export const fogReach=()=>(raining?.52:1)*(night.value?.82:1)
+export function setRain(on){raining=on;return applySky()}
+export function setLight(i){clock=i;return applySky()}
 export function cycleLight(){
- clock=(clock+1)%skies.length
- const [label,vector,color,power,skyColor,groundColor,ambient,haze,warmth,preset,scatter,soil]=skies[clock]
+ clock=cycle[(cycle.indexOf(clock)+1)%cycle.length]
+ return applySky()
+}
+function applySky(){
+ const [label,vector,color,power,skyColor,groundColor,ambient,haze,warmth,preset,scatter,soil,dark,blaze]=skies[clock]
  exposure=preset
  direction.set(...vector).normalize().multiplyScalar(215)
  sun.color.set(color);sun.intensity=power
  fill.color.set(skyColor);fill.groundColor.set(groundColor);fill.intensity=ambient
  scene.fog.color.set(haze);horizon.value.set(haze);glow.value.set(scatter)
+ night.value=dark;wet.value=raining?1:0;fire.value=blaze
+ if(raining){
+   sun.intensity*=dark?.35:.16
+   fill.color.lerp(new T.Color(drizzle[dark][0]),.75);fill.groundColor.lerp(new T.Color(drizzle[dark][1]),.6)
+   fill.intensity*=dark?1.05:1.18
+   scene.fog.color.set(overcast[dark]);horizon.value.set(overcast[dark]);glow.value.multiplyScalar(.12)
+   if(!dark)exposure*=1.08
+ }
  renderer.toneMappingExposure=exposure*brightness
- projectSun(direction,warmth)
+ projectSun(direction,raining?0:warmth)
+ // Lamp glass is the pale cream of the daytime lamp until night falls.
+ lampGlow.material.emissiveIntensity=dark?2.4:0;lampHalo.visible=!!dark
+ rain.set(raining?1:0,dark)
  // Bake the current sky into a prefiltered map for glossy reflections.
  ground.material.color.set(soil)
  const dome=sky.clone();dome.position.set(0,0,0);mirror.add(dome)
@@ -138,6 +164,7 @@ function sign(text,x,y,z,w,h,ink='#fffaeb',font='serif',vertical=false){
  mesh.position.set(x,y+(followGrade?terrain(x,z):0),z);scene.add(mesh);return mesh
 }
 const sky=daylight(scene)
+const rain=rainfall(scene,settings.materials==='fine'?9000:5000)
 // View distance scales the far plane, building culling and tree switching
 // together. The sky dome shrinks to stay inside the far plane.
 let reachOut=1
@@ -147,17 +174,22 @@ export function viewDistance(k){
  sky.scale.setScalar(Math.min(1,camera.far*.9/606))
 }
 export const viewScale=()=>reachOut
-export function atmosphere(){
+export function atmosphere(t=0){
  sky.position.copy(camera.position)
+ ripple.value=t
+ rain.update(t,camera)
  drawTrees(camera,reachOut)
  for(const {mesh,center,radius} of chunks)mesh.visible=Math.hypot(center.x-camera.position.x,center.z-camera.position.z)<radius+295*reachOut
 }
+// Lamp heads glow after dark. Their positions also paint pools of light
+// onto the ground and place soft halos.
+const lampSpots=[]
 function lamp(x,z,s){
+ lampSpots.push([x,5.58+(followGrade?terrain(x,z):0),z])
  let dark=0x303536
  pole(dark,x,2.65,z,.078,5.3);block(x,z,.24,.24)
  for(let [r,y,h] of [[.22,.2,.4],[.145,.67,.78],[.2,1.08,.1],[.19,4.95,.16],[.28,5.2,.13]])pole(dark,x,y,z,r,h)
  for(const y of [.42,1.16,4.81,5.22,5.89])pole(0x756247,x,y,z,y>5?.28:.14,.047)
- add('trunk',0xfff1cf,x,5.58,z,.34,.69,.34,pi)
  for(let j of [-1,1])box(dark,x+.21*j,5.56,z,.034,.76,.045,0,0,-.15*j)
  for(const angle of [0,pi*.5,pi,pi*1.5]){
   box(dark,x+Math.sin(angle)*.228,5.56,z+Math.cos(angle)*.228,.027,.71,.045,.18,angle)
@@ -184,7 +216,7 @@ function bench(x,z,s){
 }
 
 slab(0x91977c,-200,-.095,200,3600,3600)
-buildCampus(scene,{twilight,box,add,sign,texture:canvasTexture,pole,block})
+buildCampus(scene,{twilight,night,box,add,sign,texture:canvasTexture,pole,block})
 followGrade=true
 // City context is only a distant backdrop, outside the mapped campus.
 for(let i=0;i<140;i++){
@@ -826,5 +858,21 @@ for(const [x,z,n,dx,dz] of [[-143,494,20,.95,-.13],[-121,456,20,.13,1.64],[-146,
 }
 forest(scene)
 contactMap()
+const lampGlow=new T.InstancedMesh(shapes.trunk,new T.MeshStandardMaterial({color:0xfff1cf,emissive:0xffcf8c,emissiveIntensity:0,roughness:.5}),lampSpots.length)
+const lampHalo=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(lampSpots.flat(),3)),
+ new T.PointsMaterial({size:3.4,color:0xffb768,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending,
+  map:canvasTexture(64,64,(c,w)=>{
+   const g=c.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2)
+   g.addColorStop(0,'#ffffff');g.addColorStop(.18,'#ffffffaa');g.addColorStop(.5,'#ffffff22');g.addColorStop(1,'#ffffff00')
+   c.fillStyle=g;c.fillRect(0,0,w,w)
+  })}))
+lampSpots.forEach(([x,y,z],i)=>{
+ obj.position.set(x,y,z);obj.scale.set(.34,.69,.34);obj.rotation.set(pi,0,0);obj.updateMatrix()
+ lampGlow.setMatrixAt(i,obj.matrix)
+})
+lampGlow.castShadow=false;lampGlow.receiveShadow=false
+lampHalo.renderOrder=1
+scene.add(lampGlow,lampHalo)
+lampPools(lampSpots.map(([x,,z])=>[x,z]))
 setLight(settings.light)
 bake()
