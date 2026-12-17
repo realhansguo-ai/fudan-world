@@ -219,14 +219,17 @@ function lawnGrass(scene){
  g.setAttribute('normal',new T.BufferAttribute(normals,3))
  mat.onBeforeCompile=shader=>{
    shader.uniforms.breeze=breeze
-   shader.vertexShader='uniform float breeze;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   shader.uniforms.bladeSnow=snow
+   shader.vertexShader='uniform float breeze,bladeSnow;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      vec3 base=instanceMatrix[3].xyz;
      transformed.y*=1.-smoothstep(8.,23.,distance(cameraPosition,base));
+     // Settling snow buries the blades.
+     transformed.y*=1.-.92*smoothstep(.15,.75,bladeSnow);
      float gust=sin(breeze*2.6+dot(base.xz,vec2(.74,.4)));
      transformed.xz+=vec2(.24,.13)*gust*transformed.y;
      #include <project_vertex>
    `)
-   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n if(!gl_FrontFacing)normal=-normal;')
+   shader.fragmentShader='uniform float bladeSnow;\n'+shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n if(!gl_FrontFacing)normal=-normal;\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.83,.87),smoothstep(.05,.5,bladeSnow));')
    aerial(shader)
  }
  for(const [cx,cz,w,d,a] of [[-604,127.7,29,17,.22375],[136,-9,36,31,.021],[0,98,52,51,.017],
@@ -288,14 +291,21 @@ export function forest(scene){
    shader.uniforms.sunVector=solar
    shader.uniforms.leafNight=night
    shader.uniforms.leafWet=wet
-   shader.fragmentShader='uniform vec3 sunVector;uniform float leafNight,leafWet;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.uniforms.leafSnow=snow
+   shader.fragmentShader='uniform vec3 sunVector;uniform float leafNight,leafWet,leafSnow;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 sunDir=normalize(mat3(viewMatrix)*sunVector);
      // Sunlight through leaves; the moon and an overcast sky barely show it.
      float backlight=pow(max(dot(-normalize(vViewPosition),sunDir),0.),4.)*(1.-.9*leafNight)*(1.-.85*leafWet);
      outgoingLight+=backlight*diffuseColor.rgb*vec3(.83,.67,.24);
      #include <opaque_fragment>
    `)
-   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n if(!gl_FrontFacing)normal=-normal;')
+   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+     if(!gl_FrontFacing)normal=-normal;
+     // Snow rests on the upper side of the crown, patchy at first.
+     float leafUp=dot(normal,normalize(viewMatrix[1].xyz));
+     float leafPatch=.5+.25*sin(vMapUv.x*21.+vMapUv.y*7.)+.25*sin(vMapUv.y*17.-vMapUv.x*5.);
+     float leafCover=smoothstep(.05,.6,leafUp)*smoothstep(.0,.35,leafSnow*1.3-.3-.25*leafPatch);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.81,.85),leafCover*.9);`)
    shader.fragmentShader='uniform float leafClearance;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
      #include <alphatest_fragment>
      if(leafClearance>0. && vViewPosition.z<leafClearance+2.){
@@ -443,6 +453,9 @@ export const solar={value:new T.Vector3()},twilight={value:0}
 // Night switches on lit windows, lamp pools and the star field. Wet (0..1)
 // darkens and glosses surfaces under rain; ripple time drives the puddles.
 export const night={value:0},wet={value:0},ripple={value:0}
+// Snowfall (0 or 1) turns the sky to a pale overcast; snow (0..1) is how
+// much has settled. It builds up on upward faces while it snows and thaws after.
+export const snowfall={value:0},snow={value:0}
 // Fire (0..1) sets a broad cloud deck alight from below at sundown.
 export const fire={value:0}
 // Pools of lamplight on the ground, in the same plan frame as the far shadows.
@@ -484,6 +497,7 @@ export function aerial(shader){
 function weather(shader){
  shader.uniforms.weatherNoise={value:noise}
  shader.uniforms.uWet=wet
+ shader.uniforms.uSnow=snow
  shader.uniforms.uNight=night
  shader.vertexShader='varying vec3 siteMetres;\n'+shader.vertexShader.replace('#include <project_vertex>',`
    #ifdef USE_INSTANCING
@@ -493,7 +507,7 @@ function weather(shader){
    #endif
    #include <project_vertex>
  `)
- shader.fragmentShader='varying vec3 siteMetres;uniform sampler2D weatherNoise;uniform float uWet,uNight;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+ shader.fragmentShader='varying vec3 siteMetres;uniform sampler2D weatherNoise;uniform float uWet,uNight,uSnow;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec3 site=siteMetres;
    vec3 axis=abs(normalize(cross(dFdx(site),dFdy(site))));
@@ -529,6 +543,18 @@ function weather(shader){
    #ifdef STANDARD
      roughnessFactor=mix(roughnessFactor,roughnessFactor*.45,uWet);
    #endif
+   // Snow settles on roofs, ledges, sills and the tops of walls and posts:
+   // anything facing up. Drifts fill in unevenly as it keeps falling.
+   if(uSnow>0.){
+     float faceUp=dot(normal,normalize(viewMatrix[1].xyz));
+     float drift=texture2D(weatherNoise,siteMetres.xz*.0021).g*.7+texture2D(weatherNoise,siteMetres.xz*.019).r*.3;
+     float settled=smoothstep(.62,.86,faceUp)*smoothstep(.0,.2,uSnow*1.45-.45*drift-.12);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.83,.87)*(.95+.1*drift),settled);
+     totalEmissiveRadiance*=1.-settled;
+     #ifdef STANDARD
+       roughnessFactor=mix(roughnessFactor,.88,settled);
+     #endif
+   }
  `)
 }
 // Painted facades: glazing in the texture is blue-grey, so it turns glossy
@@ -592,12 +618,13 @@ export function terrainMaterial(mat){
   shader.uniforms.uWet=wet
   shader.uniforms.uNight=night
   shader.uniforms.uRipple=ripple
+  shader.uniforms.uSnow=snow
   aerial(shader)
   shader.vertexShader='varying vec3 vSite;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSite=vec3(position.x,uv.x,position.z);')
   shader.fragmentShader=`
   varying vec3 vSite;
   uniform sampler2D uGrain,uShade,uCast,uCover,uPools;
-  uniform float uWet,uNight,uRipple;
+  uniform float uWet,uNight,uRipple,uSnow;
   // 210 x 105 mm running bond. Retain the broad faded tone in flight
   // but filter the mortar and individual brick variation at grazing angles.
   vec3 pavement(vec2 p,float fired,float court,vec3 grains,float rough,float cloud){
@@ -689,6 +716,13 @@ export function terrainMaterial(mat){
     diffuseColor.rgb*=1.-uWet*(lawn?.16:.32)-puddle*.22;
     surfaceRough=mix(surfaceRough,lawn?.68:.46,uWet);
     surfaceRough=mix(surfaceRough,.15+ripples*.35,puddle);
+    // Snow whitens lawns first; paving holds heat and covers later, and
+    // still water stays open. Drifts and footworn patches keep it uneven.
+    float drift=texture2D(uGrain,p*.021).r*.55+texture2D(uGrain,p*.17).g*.25+(cloud+.5)*.2;
+    float snowCover=water?0.:smoothstep(.0,.22,uSnow*(lawn?1.55:1.3)-(lawn?.18:.4)-.4*drift);
+    vec3 snowTone=vec3(.86,.89,.93)*(.94+.12*drift+.05*grains.b)*occlusion*(1.-softShade*vec3(.6,.62,.66));
+    diffuseColor.rgb=mix(diffuseColor.rgb,snowTone,snowCover);
+    surfaceRough=mix(surfaceRough,.9,snowCover);
     float pool=texture2D(uPools,vec2(shadowUV.x,1.-shadowUV.y)).r;
   `).replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
@@ -696,15 +730,15 @@ export function terrainMaterial(mat){
   `).replace('#include <emissivemap_fragment>',`
     #include <emissivemap_fragment>
     // Street lamps light the ground beneath them, brighter on wet paving.
-    totalEmissiveRadiance+=(diffuseColor.rgb*2.6+uWet*.05+puddle*.12)*vec3(1.,.68,.38)*pool*uNight;
+    totalEmissiveRadiance+=(diffuseColor.rgb*(2.6-1.9*snowCover)+uWet*.05+puddle*.12)*vec3(1.,.68,.38)*pool*uNight;
   `)
  }
 }
 export function daylight(scene){
  const sky=new T.Mesh(new T.SphereGeometry(606,36,20),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{grain:{value:noise},solar,twilight,night,wet,fire,horizon,fogSun:solar,fogGlow:glow},
+  side:T.BackSide,depthWrite:false,uniforms:{grain:{value:noise},solar,twilight,night,wet,snowfall,fire,horizon,fogSun:solar,fogGlow:glow},
   vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:hazeTint+`varying vec3 v;uniform sampler2D grain;uniform vec3 solar,horizon;uniform float twilight,night,wet,fire;
+  fragmentShader:hazeTint+`varying vec3 v;uniform sampler2D grain;uniform vec3 solar,horizon;uniform float twilight,night,wet,snowfall,fire;
   float field(vec2 p){
    vec2 k=floor(p),u=fract(p);
    return texture2D(grain,(k+u*u*(3.-2.*u)+.5)/512.).r;
@@ -731,7 +765,7 @@ export function daylight(scene){
    float deck=smoothstep(.34,.56,n)*smoothstep(.0,.1,y);
    sky=mix(sky,afterglow,fire);
    sky=mix(sky,ember*1.45,deck*fire*.96);
-   float clear=1.-wet;
+   float clear=1.-max(wet,snowfall);
    sky+=vec3(1.,.69,.38)*(.39+twilight*.59)*pow(cosine,11.)*clear;
    sky+=(vec3(1.,.8,.57)*pow(cosine,145.)+vec3(1.,.93,.76)*smoothstep(.9997,.99992,cosine))*clear;
    // Night: deep blue overhead, the city's sodium glow along the horizon,
@@ -749,6 +783,10 @@ export function daylight(scene){
    overcast=mix(overcast,vec3(.06,.055,.06)+vec3(.13,.07,.035)*pow(1.-y,3.),night);
    sky=mix(sky,dark,night);
    sky=mix(sky,overcast,wet*.94);
+   // Snow: a brighter, whiter overcast that glows faintly orange at night.
+   vec3 snowcloud=mix(vec3(.8,.82,.85),vec3(.64,.68,.73),smoothstep(0.,.7,y))*(.94+.12*n);
+   snowcloud=mix(snowcloud,vec3(.085,.08,.09)+vec3(.16,.09,.05)*pow(1.-y,3.),night);
+   sky=mix(sky,snowcloud,snowfall*.95);
    gl_FragColor=vec4(sky,1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>

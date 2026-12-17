@@ -15,7 +15,7 @@ export const schema=[
  {key:'shadows',label:'阴影质量',group:'光影与材质',choices:[[0,'关'],[1,'低'],[2,'中'],[3,'高']]},
  {key:'materials',label:'材质质量',group:'光影与材质',choices:[['simple','简易'],['fine','精细']],reload:true},
  {key:'light',label:'光照',group:'光影与材质',choices:[[2,'晨光'],[0,'日光'],[1,'夕照'],[4,'火烧云'],[3,'夜晚']]},
- {key:'weather',label:'天气',group:'光影与材质',choices:[['clear','晴'],['rain','雨']]},
+ {key:'weather',label:'天气',group:'光影与材质',choices:[['clear','晴'],['rain','雨'],['snow','雪']]},
  {key:'distance',label:'视距',group:'世界',choices:[[.72,'近'],[1,'中'],[1.3,'远']]},
  {key:'trees',label:'树木细节',group:'世界',choices:[[40,'低'],[70,'中'],[115,'高']]},
  {key:'grass',label:'草地密度',group:'世界',choices:[[0,'关'],[.4,'低'],[1,'高']]},

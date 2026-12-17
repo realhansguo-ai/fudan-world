@@ -4,7 +4,7 @@ import {silk} from './silk.js'
 import {radar,mapView} from './navigation.js'
 import {tours,start,stops,localName,groundHeight} from './layout.js'
 import * as T from './vendor/three.module.min.js'
-import {scene,cycleLight,camera,renderer,pi,followSun,atmosphere,clear,setLight,lightIndex,setBrightness,shadowQuality,viewDistance,viewScale,setRain,isRaining,fogReach} from './scene.js'
+import {scene,cycleLight,camera,renderer,pi,followSun,atmosphere,clear,setLight,lightIndex,setBrightness,shadowQuality,viewDistance,viewScale,setWeather,weatherKind,weatherMoving,isRaining,fogReach} from './scene.js'
 import {setTreeDetail,setGrass} from './landscape.js'
 import {student,shuttle} from './avatar.js'
 import {isGuanghua} from './architecture.js'
@@ -17,6 +17,7 @@ const icons={
  sun:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
  moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/>',
  rain:'<path d="M7 15a4.5 4.5 0 1 1 1.2-8.8A5.5 5.5 0 0 1 18.6 9 3.5 3.5 0 0 1 17.5 15Z"/><path d="m9 18-1 3m5-3-1 3m5-3-1 3"/>',
+ snow:'<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5"/>',
  wing:'<path d="M21 3 3 10l7 3 3 8zM10 13 21 3"/>',
  web:'<path d="M12 2v20M2 12h20M5 5l14 14M5 19 19 5M12 3l6.4 2.6L21 12l-2.6 6.4L12 21l-6.4-2.6L3 12l2.6-6.4ZM12 7l3.5 1.5L17 12l-1.5 3.5L12 17l-3.5-1.5L7 12l1.5-3.5Z"/>',
  boost:'<path d="m4 5 7 7-7 7m9-14 7 7-7 7"/>',
@@ -226,7 +227,7 @@ function frame(ms){
  if(settings.fps&&t-last<.96/settings.fps){requestAnimationFrame(frame);return}
  const dt=Math.min(.075,t-last);last=t
  const preview=!playing&&!dressing?[origin,innerWidth,innerHeight].join(','):''
- if(preview&&homeFrame===preview&&!isRaining()){requestAnimationFrame(frame);return}
+ if(preview&&homeFrame===preview&&!weatherMoving()){requestAnimationFrame(frame);return}
  homeFrame=preview
  update(dt,t)
  streetLife(t,playing&&!panel.open?dt:0)
@@ -311,9 +312,11 @@ $('light').onclick=()=>{
  homeFrame=''
  notice(title)
 }
+// Y steps clear, rain, snow and back to clear.
+const nextWeather={clear:'rain',rain:'snow',snow:'clear'}
 $('weather').onclick=()=>{
- change({weather:isRaining()?'clear':'rain'})
- notice(isRaining()?'下雨了 · 按 Y 放晴':'雨停了 · 按 Y 下雨')
+ change({weather:nextWeather[weatherKind()]})
+ notice({rain:'下雨了 · 按 Y 下雪',snow:'下雪了 · 积雪会慢慢变厚 · 按 Y 放晴',clear:'天晴了 · 按 Y 下雨'}[weatherKind()])
 }
 if(!document.fullscreenEnabled)$('full').hidden=true
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
@@ -813,10 +816,13 @@ onSettings((s,changed)=>{
  if(has('brightness'))setBrightness(s.brightness)
  if(changed&&'shadows' in changed)shadowQuality(s.shadows)
  if(has('light')&&(!changed||s.light!==lightIndex()))lightButton(setLight(s.light))
- if(has('weather')&&(s.weather==='rain')!==isRaining()){
-   setRain(s.weather==='rain')
-   $('weather').classList.toggle('active',isRaining())
-   $('weather').title=(isRaining()?'雨天':'晴天')+' · 切换天气 (Y)'
+ if(has('weather')&&s.weather!==weatherKind()){
+   // A saved snowy day opens with the snow already settled.
+   setWeather(s.weather,!changed)
+   const kind=weatherKind()
+   $('weather').classList.toggle('active',kind!=='clear')
+   $('weather').firstElementChild.innerHTML=svg(kind==='snow'?'snow':'rain')
+   $('weather').title={clear:'晴天',rain:'雨天',snow:'雪天'}[kind]+' · 切换天气 (Y)'
    rainSound()
  }
  if(has('distance'))viewDistance(s.distance)

@@ -1,8 +1,9 @@
 import {trackAt} from './fields.js'
 import {local,shelters,southPool,units} from './precincts.js'
 import {axes} from './avenues.js'
-import {tree,redwood,planeTree,hedge,forest,contactMap,projectSun,twilight,night,wet,fire,ripple,lampPools,finishMaterial,daylight,drawTrees,glow,horizon} from './landscape.js'
+import {tree,redwood,planeTree,hedge,forest,contactMap,projectSun,twilight,night,wet,snowfall,snow,fire,ripple,lampPools,finishMaterial,daylight,drawTrees,glow,horizon} from './landscape.js'
 import {rainfall} from './rain.js'
+import {snowfall as flurries} from './snow.js'
 import {clear,block,features,roads,dist2,inCampus,reserved,pond} from './layout.js'
 import {terrain,bridge,ridge} from './relief.js'
 import {buildCampus} from './architecture.js'
@@ -55,14 +56,27 @@ const skies=[
 const cycle=[2,0,1,4,3]
 // Overcast replaces the sun with flat, grey light under the clouds.
 const overcast=[0xb9c0c6,0x1a1b1f],drizzle=[[0xa6adb4,0x8e8a84],[0x4b5263,0x2e2b27]]
+// Snow clouds are paler, and the settled snow throws light back up.
+const whiteout=[0xd2d7dd,0x2a2c33],blizzard=[[0xc9d1db,0xdfe2e6],[0x56607a,0x3b3c44]]
 const direction=new T.Vector3()
-let clock=-1,reflection=null,exposure=1,brightness=1,raining=false
+let clock=-1,reflection=null,exposure=1,brightness=1,raining=false,snowing=false
 export function setBrightness(k){brightness=k;renderer.toneMappingExposure=exposure*brightness}
 export const lightIndex=()=>clock
 export const isRaining=()=>raining
-// Rain and night both pull the haze in closer.
-export const fogReach=()=>(raining?.52:1)*(night.value?.82:1)
-export function setRain(on){raining=on;return applySky()}
+export const isSnowing=()=>snowing
+export const weatherKind=()=>raining?'rain':snowing?'snow':'clear'
+// Rain, snow and night all pull the haze in closer.
+export const fogReach=()=>(raining?.52:snowing?.6:1)*(night.value?.82:1)
+export function setRain(on){return setWeather(on?'rain':'clear')}
+// Weather is 'clear', 'rain' or 'snow'. Settled snow builds up over time;
+// pass settled to start with the ground already white (e.g. on load).
+export function setWeather(kind,settled=false){
+ raining=kind==='rain';snowing=kind==='snow'
+ if(snowing&&settled)snow.value=1
+ return applySky()
+}
+// True while something still moves on screen: rain, snow, or snow thawing.
+export const weatherMoving=()=>raining||snowing||snow.value>0
 export function setLight(i){clock=i;return applySky()}
 export function cycleLight(){
  clock=cycle[(cycle.indexOf(clock)+1)%cycle.length]
@@ -75,7 +89,7 @@ function applySky(){
  sun.color.set(color);sun.intensity=power
  fill.color.set(skyColor);fill.groundColor.set(groundColor);fill.intensity=ambient
  scene.fog.color.set(haze);horizon.value.set(haze);glow.value.set(scatter)
- night.value=dark;wet.value=raining?1:0;fire.value=blaze
+ night.value=dark;wet.value=raining?1:0;snowfall.value=snowing?1:0;fire.value=blaze
  if(raining){
    sun.intensity*=dark?.35:.16
    fill.color.lerp(new T.Color(drizzle[dark][0]),.75);fill.groundColor.lerp(new T.Color(drizzle[dark][1]),.6)
@@ -83,11 +97,19 @@ function applySky(){
    scene.fog.color.set(overcast[dark]);horizon.value.set(overcast[dark]);glow.value.multiplyScalar(.12)
    if(!dark)exposure*=1.08
  }
+ if(snowing){
+   sun.intensity*=dark?.4:.22
+   fill.color.lerp(new T.Color(blizzard[dark][0]),.75);fill.groundColor.lerp(new T.Color(blizzard[dark][1]),.7)
+   fill.intensity*=dark?1.1:1.22
+   scene.fog.color.set(whiteout[dark]);horizon.value.set(whiteout[dark]);glow.value.multiplyScalar(.15)
+   if(!dark)exposure*=.97
+ }
  renderer.toneMappingExposure=exposure*brightness
- projectSun(direction,raining?0:warmth)
+ projectSun(direction,raining||snowing?0:warmth)
  // Lamp glass is the pale cream of the daytime lamp until night falls.
  lampGlow.material.emissiveIntensity=dark?2.4:0;lampHalo.visible=!!dark
  rain.set(raining?1:0,dark)
+ flakes.set(snowing?1:0,dark)
  // Bake the current sky into a prefiltered map for glossy reflections.
  ground.material.color.set(soil)
  const dome=sky.clone();dome.position.set(0,0,0);mirror.add(dome)
@@ -165,6 +187,7 @@ function sign(text,x,y,z,w,h,ink='#fffaeb',font='serif',vertical=false){
 }
 const sky=daylight(scene)
 const rain=rainfall(scene,settings.materials==='fine'?9000:5000)
+const flakes=flurries(scene,settings.materials==='fine'?14000:7000)
 // View distance scales the far plane, building culling and tree switching
 // together. The sky dome shrinks to stay inside the far plane.
 let reachOut=1
@@ -174,10 +197,19 @@ export function viewDistance(k){
  sky.scale.setScalar(Math.min(1,camera.far*.9/606))
 }
 export const viewScale=()=>reachOut
+// About a minute and a half of snowfall whitens the campus; it thaws in
+// about a minute once it stops, faster in rain.
+let lastWeather=0
+function settle(t){
+ const dt=Math.min(.1,Math.max(0,t-lastWeather));lastWeather=t
+ snow.value=Math.min(1,Math.max(0,snow.value+(snowing?dt/90:-dt/(raining?25:60))))
+}
 export function atmosphere(t=0){
  sky.position.copy(camera.position)
  ripple.value=t
+ settle(t)
  rain.update(t,camera)
+ flakes.update(t,camera,renderer.domElement.height)
  drawTrees(camera,reachOut)
  for(const {mesh,center,radius} of chunks)mesh.visible=Math.hypot(center.x-camera.position.x,center.z-camera.position.z)<radius+295*reachOut
 }
