@@ -6,6 +6,8 @@ import * as T from './vendor/three.module.min.js'
 import {roof,roofAt,roofPanel} from './air.js'
 import {studentMarket} from './courts.js'
 import {features,inside} from './layout.js'
+import {settings} from './settings.js'
+import {hqBuildingIds} from './hq-landmarks.js'
 
 const builders={
  14884527:fifth,729110439:sixth,496441474:east17,19482186:east18,302226353:foreign,
@@ -70,8 +72,31 @@ export function survey(scene,api,front,Surface,parts){
    f.piece(u,d,h/2,w,h,depth,c)
    api.block(...f.point(u,d),w,depth)
  }
+ const silentSurface={triangle(){},face(){},wall(){},build(){}}
+ const noop=()=>{}
  for(const b of features){
    if(b.layer!=='building'||!(surveyed(b.id)||b.id===301674311))continue
+   const hq=settings.hqModels&&hqBuildingIds.has(b.id)
+   const useFront=hq?(x,z,angle,offset=0)=>{
+     const f=front(x,z,angle,offset)
+     return {
+       point:f.point,angle:f.angle,
+       piece(u,d,y,w,h,depth,c,roll=0){
+         if(!roll&&y+offset>=6&&w>=.76&&depth>=.76&&w*depth>=1.5){
+           const [px,pz]=f.point(u,d)
+           roofPanel(px,pz,angle,w,depth,y+offset+h/2)
+         }
+       }
+     }
+   }:front
+   const useApi=hq?{...api,box:noop,add:noop,pole:noop,sign:noop}:api
+   const useDetail=hq?silentSurface:detail,useBrick=hq?silentSurface:brick,useGrey=hq?silentSurface:grey
+   const useSash=hq?noop:sash
+   const useMasonry=hq?noop:masonry
+   const useColumn=(f,u,d,w,h,c,depth=w)=>{
+     f.piece(u,d,h/2,w,h,depth,c)
+     api.block(...f.point(u,d),w,depth)
+   }
    b.parts.forEach((polygon,index)=>{
      const edges=[null]
      for(const ring of polygon){
@@ -79,11 +104,11 @@ export function survey(scene,api,front,Surface,parts){
        for(let i=1;i<ring.length;i++){
          let [x,z]=ring[i-1],[u,v]=ring[i]
          const angle=Math.atan2(z-v,u-x)+(flip?Math.PI:0)
-         edges.push({...front((x+u)/2,(z+v)/2,angle),w:Math.hypot(x-u,z-v),i})
+         edges.push({...useFront((x+u)/2,(z+v)/2,angle),w:Math.hypot(x-u,z-v),i})
        }
      }
      function shell(h,finish,face,cap=0x8c8881){
-       detail.face(polygon,h,cap)
+       useDetail.face(polygon,h,cap)
        const rise=plans[b.id]?.[6]??({52519921:3.68,52519928:3.82,52519929:3.82,301674305:3.61}[b.id]||0)
        roof(polygon,h)
        if(!rise&&h>6){
@@ -98,17 +123,17 @@ export function survey(scene,api,front,Surface,parts){
          }
          // Equipment platforms on specific wings. Position, size and
          // count are inferred from the usable span, not surveyed fixtures.
-         if(h>=10&&b.id!==72259335){
+         if(!hq&&h>=10&&b.id!==72259335){
            // Test the completed roof against all wings, existing tanks,
            // skylights and hips before placing inferred service equipment.
            api.plants.push(()=>fitPlant(edges,polygon,h,Math.abs(b.id)+index,api))
          }
-         const plant={
+         const plant=hq?[]:({
            52519809:[[7,4,3.4],[13,2,4.1]],52519829:[[1,3,4.6]],301674307:[[5,5,3.4],[15,3,3.2]],
            301674316:[[2,4,4],[12,3,3.75]],302089574:[[3,4,4.3]],
             
            301674314:[[2,2,5],[3,2,5]]
-         }[b.id]||[]
+         }[b.id]||[])
          for(const [edge,count,depth] of plant){
            const f=edges[edge]
            for(let j=0;j<count;j++){
@@ -118,8 +143,8 @@ export function survey(scene,api,front,Surface,parts){
              f.piece(x,-depth,h+.52,2.57,.78,1.74,0x9ba19c)
              for(const sign of [-1,1]){
                const [u,v]=f.point(x+.59*sign,-depth)
-               api.pole(0x484f4e,u,h+.924,v,.48,.052)
-               api.pole(0x8c9494,u,h+.962,v,.134,.055)
+               useApi.pole(0x484f4e,u,h+.924,v,.48,.052)
+               useApi.pole(0x8c9494,u,h+.962,v,.134,.055)
                for(let l=-2;l<=2;l++)f.piece(x,-depth+.877*sign,h+.53+l*.111,2.39,.046,.055,0x555958)
              }
            }
@@ -128,14 +153,15 @@ export function survey(scene,api,front,Surface,parts){
        for(const f of edges.slice(1)){
          const {w,i,piece:P}=f
          if(finish===null){face(f,i,w,P);continue}
-         masonry(typeof finish==='number'?detail:finish,f,0,0,(h+.35)/2,w,h-.35,typeof finish==='number'?finish:0xffffff)
-         masonry(detail,f,0,0,.1,w,.5,0x817e74)
+         useMasonry(typeof finish==='number'?useDetail:finish,f,0,0,(h+.35)/2,w,h-.35,typeof finish==='number'?finish:0xffffff)
+         useMasonry(useDetail,f,0,0,.1,w,.5,0x817e74)
          P(0,.04,h-.11,w+.12,.24,.28,limestone)
          face(f,i,w,P)
        }
      }
      const build=districtBuilding(b.id)?district:outerPlans[b.id]?outerBuilding:b.id===301674311?studentMarket:studies[b.id]?drawStudy:builders[b.id]||buildBlock
-     build({...parts,plaque:signs.plaque,Surface,scene,polygon,name:b.name,sash,masonry,column,brick,grey,front,shell,edges,index,api,id:b.id})
+     const useParts=hq?{...parts,brick:useBrick,detail:useDetail,tile:silentSurface,patch:noop,word:noop,windowBay:noop}:parts
+     build({...useParts,plaque:hq?noop:signs.plaque,Surface,scene,polygon,name:b.name,sash:useSash,masonry:useMasonry,column:useColumn,brick:useBrick,grey:useGrey,front:useFront,shell,edges,index,api:useApi,id:b.id})
    })
  }
 

@@ -7,6 +7,7 @@ import {snowfall as flurries} from './snow.js'
 import {clear,block,features,roads,dist2,inCampus,reserved,pond} from './layout.js'
 import {terrain,bridge,ridge} from './relief.js'
 import {buildCampus} from './architecture.js'
+import {loadHqLandmarks} from './hq-landmarks.js'
 export {clear}
 import * as T from './vendor/three.module.min.js'
 import {settings} from './settings.js'
@@ -908,3 +909,4 @@ scene.add(lampGlow,lampHalo)
 lampPools(lampSpots.map(([x,,z])=>[x,z]))
 setLight(settings.light)
 bake()
+if(settings.hqModels)loadHqLandmarks(scene)

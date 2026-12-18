@@ -2,7 +2,7 @@
 import {readFile,writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 const read=path=>readFile(new URL(path,import.meta.url),'utf8')
-const parts=['vendor/three.module.min.js','vendor/RoundedBoxGeometry.js','settings.js','campus-data.js','precincts.js','network.js','avenues.js','relief.js','layout.js','air.js','traffic.js','fields.js','paving.js','landscape.js','residences.js','courts.js','blocks.js','studies.js','campus-details.js','outer.js','survey.js','landmarks.js','streetscape.js','garden.js','gate-inscription.js','architecture.js','directory.js','navigation.js','rain.js','snow.js','scene.js','avatar.js','achievements.js','wardrobe.js','silk.js','visitor-count.js','noticeboard.js','guestbook.js','game.js']
+const parts=['vendor/three.module.min.js','vendor/RoundedBoxGeometry.js','settings.js','campus-data.js','precincts.js','network.js','avenues.js','relief.js','layout.js','air.js','traffic.js','fields.js','paving.js','landscape.js','residences.js','courts.js','blocks.js','studies.js','campus-details.js','outer.js','hq-landmarks.js','survey.js','landmarks.js','streetscape.js','garden.js','gate-inscription.js','architecture.js','directory.js','navigation.js','rain.js','snow.js','scene.js','avatar.js','achievements.js','wardrobe.js','silk.js','visitor-count.js','noticeboard.js','guestbook.js','game.js']
 const modules={}
 for(const file of parts)modules[file]=await read(file)
 const license=await read('vendor/three.LICENSE')
@@ -20,6 +20,7 @@ for (const [name,source] of Object.entries(sources)){
  })
  urls[name]=URL.createObjectURL(new Blob([js],{type:'text/javascript'}))
 }
+globalThis.__fudanThreeUrl=urls["vendor/three.module.min.js"]
 await import(urls["game.js"])
 </script>`
 // GitHub Pages caches each ES module independently. Update the complete
@@ -31,6 +32,7 @@ const scripts=/(?:<script type="importmap">.*?<\/script>\n)?<script type="module
 if(!scripts.test(source)||!stylesheet.test(source))throw Error('Missing game entry or stylesheet')
 const imports={}
 for(const file of parts)if(file!=='game.js')imports['./'+file]=version('./'+file,modules[file])
+imports.three=imports['./vendor/three.module.min.js']
 const online=source
  .replace(stylesheet,'<link rel="stylesheet" href="'+version('style.css',css)+'">')
  .replace(scripts,'<script type="importmap">'+JSON.stringify({imports},null,2)+'</script>\n'+

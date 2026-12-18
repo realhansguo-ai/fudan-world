@@ -2,6 +2,7 @@ import {roof as registerRoof,roofPanel,roofTriangle} from './air.js'
 import {survey} from './survey.js'
 import {fourth,ramp} from './relief.js'
 import {registerSteps} from './layout.js'
+import {settings} from './settings.js'
 import * as T from './vendor/three.module.min.js'
 
 // Edges are one-based in the local snapshot, counted from the first node.
@@ -12,13 +13,29 @@ export const detailedEdges={
 
 export function landmarks(scene,api,front,Surface,bricks){
  const {box,add,block,sign,pole,texture}=api
+ const hq=settings.hqModels
+ const quietFront=(x,z,angle,offset=0)=>{
+   const f=front(x,z,angle,offset)
+   if(!hq)return f
+   return {
+     point:f.point,angle:f.angle,
+     piece(u,d,y,w,h,depth,c,roll=0){
+       if(!roll&&y+offset>=6&&w>=.76&&depth>=.76&&w*depth>=1.5){
+         const [px,pz]=f.point(u,d)
+         roofPanel(px,pz,angle,w,depth,y+offset+h/2)
+       }
+     }
+   }
+ }
  const white=0xeeeae1,ivory=0xe4e0d5,stone=0xaca79b,frame=0x393e40,red=0x853626,wood=0x583824
- const hall=front(-611.49,93.785,.22375),zi=front(-533.27,141.21,.22375)
+ const hall=quietFront(-611.49,93.785,.22375),zi=quietFront(-533.27,141.21,.22375)
  const four=front(fourth.x,fourth.z,fourth.angle),bio=front(-156.16,103.215,.0311)
+ const isHqFront=f=>hq&&(f===hall||f===zi||f._hq)
  const glass=new Surface(),brick=new Surface(),detail=new Surface(),tile=new Surface()
  let seed=189
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  function word(f,text,u,d,y,w,h,color='#81592b'){
+   if(isHqFront(f))return
    const [x,z]=f.point(u,d)
    sign(text,x,y,z,w,h,color,'STKaiti, Kaiti SC, KaiTi, serif').rotation.y=f.angle
  }
@@ -33,6 +50,7 @@ export function landmarks(scene,api,front,Surface,bricks){
      roofTriangle(a,b,l)
      if(r)roofTriangle(l,b,r)
    }
+   if(isHqFront(f))return
    mesh.triangle(a,b,l,c,[0,0,tw,0,0,th])
    if(r)mesh.triangle(l,b,r,c,[0,th,tw,0,tw,th])
  }
@@ -44,8 +62,10 @@ export function landmarks(scene,api,front,Surface,bricks){
      const e=d+s*depth/2
      const corners=[[a,e,y],[b,e,y],[a+hip,d,y+rise],[b-hip,d,y+rise]]
      const [p,q,r,t]=corners.map(v=>vertex(f,...v))
-     tile.triangle(p,q,r,0xffffff,[0,0,w/4,0,hip/4,run/4])
-     tile.triangle(r,q,t,0xffffff,[hip/4,run/4,w/4,0,(w-hip)/4,run/4])
+     if(!isHqFront(f)){
+       tile.triangle(p,q,r,0xffffff,[0,0,w/4,0,hip/4,run/4])
+       tile.triangle(r,q,t,0xffffff,[hip/4,run/4,w/4,0,(w-hip)/4,run/4])
+     }
      f.piece(u,e,y-.065,w,.17,.17,0x5b3c30)
      const side=u+s*w*.5
      patch(hip?tile:detail,f,[[side,d-depth/2,y],[side,d+depth/2,y],[side-s*hip,d,y+rise]],hip?0xdedede:white,depth/4,Math.hypot(hip,rise)/4)
@@ -54,6 +74,7 @@ export function landmarks(scene,api,front,Surface,bricks){
  }
  // Bronze or painted wood frames sit in a recessed shadow and have separate mullions.
  function windowBay(f,u,d,y,w,h,c,columns=3,rows=[.7],sill=true){
+   if(isHqFront(f))return
    const v=y-h/2, timber=f===hall
    f.piece(u,d+.018,y,w+.17,h+.17,.12,0x555046)
    glass.wall(f.point(u-w/2,d+.089),f.point(u+w/2,d+.089),v,v+h,
@@ -101,7 +122,7 @@ export function landmarks(scene,api,front,Surface,bricks){
      H(s*u,.244,9.63,.34,.44,.34,0x585957)
    }
    windowBay(hall,2.72*s,.12,7.35,.96,3.08,red,1,[.27,.51,.74])
-   const face=front(...hall.point(23.695*s,-10.05),hall.angle+s*Math.PI/2),Q=face.piece
+   const face=Object.assign(quietFront(...hall.point(23.695*s,-10.05),hall.angle+s*Math.PI/2),{_hq:true}),Q=face.piece
    Q(0,.01,5,20.19,10,.19,0xe6e4de)
    for(const u of [-7.25,-2.28,2.28,7.25]){
      windowBay(face,u,.16,7.49,1.42,2.34,red,2,[.54,.76])
@@ -158,7 +179,7 @@ export function landmarks(scene,api,front,Surface,bricks){
    H(s*7.57,1.57,1.22,2.32,2.44,3,white)
    steps(hall,s*7.57,3.02,2.2,14,.286,.17)
    for(const u of [6.38,8.76]){
-     const f=front(...hall.point(s*u,5.02),hall.angle+Math.PI/2)
+     const f=Object.assign(quietFront(...hall.point(s*u,5.02),hall.angle+Math.PI/2),{_hq:true})
      patch(detail,f,[[-2.03,0,0],[2.03,0,0],[-2.03,0,1.03],[2.03,0,3.53]],white)
      f.piece(0,0,2.28,4.84,.148,.34,stone,.549)
      f.piece(0,0,.49,4.05,.98,.19,white)
@@ -171,7 +192,7 @@ export function landmarks(scene,api,front,Surface,bricks){
    patch(detail,hall,[[s*1.93,3.094,0],[s*6.48,3.094,0],[s*1.93,3.094,.12],[s*6.48,3.094,2.64]],0xdadad4)
    H(s*4.15,3.094,1.37,5.2,.119,.27,ivory,s*.511)
    fret(hall,s*5.63,3.132,1.11)
-   const flank=front(...hall.point(s*8.87,2.68),hall.angle+Math.PI/2*s)
+   const flank=Object.assign(quietFront(...hall.point(s*8.87,2.68),hall.angle+Math.PI/2*s),{_hq:true})
    fret(flank,0,0,1.314)
    H(s*7.54,.334,3.028,2.38,1.184,.191,white)
    H(s*7.54,.378,3.65,2.56,.14,.356,stone)
@@ -193,7 +214,7 @@ export function landmarks(scene,api,front,Surface,bricks){
  theatre(.67,-36.79,24.75,22.51,14.37,0xe8e6e0)
  theatre(.59,-56.1,27.14,17.74,20.82,0xe0deda)
  for(const s of [-1,1]){
-   const f=front(...hall.point(s*15.97+.62,-45.75),hall.angle+s*Math.PI/2),P=f.piece
+   const f=Object.assign(quietFront(...hall.point(s*15.97+.62,-45.75),hall.angle+s*Math.PI/2),{_hq:true}),P=f.piece
    P(0,.03,5.37,40.38,10.86,.48,0xdadad5)
    for(let i=-5;i<=5;i++){
      P(i*3.54,.36,4.98,.26,9.58,.48,0xebe9e3)
@@ -269,8 +290,10 @@ export function landmarks(scene,api,front,Surface,bricks){
  rail(zi,0,5.75,5.46,8.82,.92,0x8e877a,26)
  for(let x of [-4.03,-2.37,2.37,4.03]){
    const [px,pz]=zi.point(x,5.07)
-   pole(0xbab4a6,px,2.56,pz,.306,4.37)
-   for(let y of [.52,4.59])pole(stone,px,y,pz,.428,.31)
+   if(!hq){
+     pole(0xbab4a6,px,2.56,pz,.306,4.37)
+     for(let y of [.52,4.59])pole(stone,px,y,pz,.428,.31)
+   }
    block(px,pz,.77,.77)
  }
  Z(-5,-6,15.52,.77,2.25,.81,ivory)
@@ -376,7 +399,7 @@ export function landmarks(scene,api,front,Surface,bricks){
  B(0,1.56,.192,8.46,.383,3.34,stone)
  steps(bio,0,3.23,8.42,3,.31,.125)
  // Timber gate with projecting courses of round clay barrel tiles and lifted corners.
- const old=front(-542,254.66,.218),O=old.piece
+ const old=Object.assign(quietFront(-542,254.66,.218),{_hq:true}),O=old.piece
  for(const s of [-1,1]){
   O(s*3.11,0,1.91,1.781,3.82,1.56,white)
   for(let y of [.13,.56,.79,3.27,3.56])O(s*3.11,0,y,1.928,.148,1.82,y<1?stone:ivory)
@@ -407,9 +430,10 @@ export function landmarks(scene,api,front,Surface,bricks){
  for(let s of [-1,1]){
   O(0,s*.65,3.967,2.49,.928,.144,0x242525)
   const [x,z]=old.point(0,s*.733)
-  sign(s>0?'學 大 旦 復':'群 樂 業 敬',x,3.96,z,2.17,.673,'#c9b478','STKaiti,serif').rotation.y=.218+(s<0?Math.PI:0)
+  if(!hq)sign(s>0?'學 大 旦 復':'群 樂 業 敬',x,3.96,z,2.17,.673,'#c9b478','STKaiti,serif').rotation.y=.218+(s<0?Math.PI:0)
  }
  function eave(cx,y,w,depth,rise,lift){
+   if(hq)return
    const n=Math.ceil(w/.144)
    for(let i=0;i<=n;i++){
     const x=cx+w*(i/n-.5),h=y+lift*(i/n*2-1)**6
@@ -426,7 +450,7 @@ export function landmarks(scene,api,front,Surface,bricks){
  for(let s of [-1,1])eave(s*3.22,3.72,2.07,2.26,.49,.092)
  O(0,0,.2,3.24,.4,2.36,stone)
  steps(old,0,1.18,3.24,4,.31,.09,-1.18)
- const rear=front(-542,254.66,.218+Math.PI)
+ const rear=Object.assign(quietFront(-542,254.66,.218+Math.PI),{_hq:true})
  steps(rear,0,1.18,3.24,4,.31,.09,-1.18)
  const tiles=texture(512,512,c=>{
    c.fillStyle='#252326';c.fillRect(0,0,512,512)

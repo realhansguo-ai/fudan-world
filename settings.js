@@ -20,6 +20,7 @@ export const schema=[
  {key:'trees',label:'树木细节',group:'世界',choices:[[40,'低'],[70,'中'],[115,'高']]},
  {key:'grass',label:'草地密度',group:'世界',choices:[[0,'关'],[.4,'低'],[1,'高']]},
  {key:'npcs',label:'NPC 数量',group:'世界',choices:[[0,'0'],[8,'8'],[16,'16'],[32,'32']]},
+ {key:'hqModels',label:'高精度地标模型',group:'世界',choices:[[false,'关'],[true,'开']],reload:true},
  {key:'sensitivity',label:'鼠标灵敏度',group:'操作',range:[.3,2,.05],percent:true},
  {key:'invertY',label:'反转 Y 轴',group:'操作',choices:[[false,'关'],[true,'开']]},
  {key:'firstPerson',label:'默认视角',group:'操作',choices:[[true,'第一人称'],[false,'第三人称']]},
@@ -33,7 +34,7 @@ export const presets={
  medium:{resolution:'auto',antialias:true,shadows:2,materials:'fine',distance:1,trees:70,grass:.4},
  high:{resolution:'auto',antialias:true,shadows:3,materials:'fine',distance:1.3,trees:115,grass:1}
 }
-const base={fps:0,fov:60,brightness:1,light:0,weather:'clear',npcs:16,sensitivity:1,invertY:false,firstPerson:true,hints:true,sound:false,volume:.7}
+const base={fps:0,fov:60,brightness:1,light:0,weather:'clear',npcs:16,hqModels:false,sensitivity:1,invertY:false,firstPerson:true,hints:true,sound:false,volume:.7}
 export const defaults={preset:coarse?'medium':'high',...base,...presets[coarse?'medium':'high']}
 
 function read(){
@@ -50,7 +51,7 @@ function read(){
 }
 export const settings=read()
 // Values the renderer was created with, to tell when a reload is pending.
-export const booted={antialias:settings.antialias,materials:settings.materials}
+export const booted={antialias:settings.antialias,materials:settings.materials,hqModels:settings.hqModels}
 const listeners=new Set()
 export function onSettings(fn){listeners.add(fn);fn(settings,null)}
 export function presetOf(values){
@@ -67,4 +68,4 @@ export function update(changes){
 export function reset(){
  update({...defaults})
 }
-export const needsReload=()=>settings.antialias!==booted.antialias||settings.materials!==booted.materials
+export const needsReload=()=>settings.antialias!==booted.antialias||settings.materials!==booted.materials||settings.hqModels!==booted.hqModels
