@@ -10,7 +10,7 @@
 <!-- Contact: fill in either or both. Empty values are not shown. -->
 <meta name="contact-email" content="realhansguo@gmail.com">
 <meta name="contact-home" content="https://hansguo-site.brain-plus.workers.dev/">
-<link rel="stylesheet" href="style.css?v=d829f33c13f5">
+<link rel="stylesheet" href="style.css?v=119600d3126f">
 </head>
 <body>
 <canvas id="world"></canvas>
@@ -130,7 +130,7 @@
 </section>
 <section id="prefs">
 <h2>设置</h2>
-<div id="reloadBar" hidden><span>抗锯齿或材质已更改，重新加载后生效</span><button id="reloadNow">立即重新加载</button></div>
+<div id="reloadBar" hidden><span>部分设置已更改，重新加载后生效</span><button id="reloadNow">立即重新加载</button></div>
 <div id="prefList"></div>
 <p class="contact" hidden></p>
 <div class="prefActions"><button id="prefsReset">恢复默认</button><button id="prefsDone">完成</button></div>
@@ -158,45 +158,47 @@
 </dialog>
 <script type="importmap">{
   "imports": {
-    "./vendor/three.module.min.js": "./vendor/three.module.min.js?v=08fd7545d13d",
-    "./vendor/RoundedBoxGeometry.js": "./vendor/RoundedBoxGeometry.js?v=f0cb82abfa30",
-    "./settings.js": "./settings.js?v=5d6775d6f8b4",
-    "./campus-data.js": "./campus-data.js?v=0ea1201a1684",
-    "./precincts.js": "./precincts.js?v=7bb1e308c6b4",
-    "./network.js": "./network.js?v=b00e1af34fe5",
-    "./avenues.js": "./avenues.js?v=19a2318805ec",
-    "./relief.js": "./relief.js?v=590c733d5389",
-    "./layout.js": "./layout.js?v=ce5740320b78",
-    "./air.js": "./air.js?v=19efb7cc1e54",
-    "./traffic.js": "./traffic.js?v=3f1cf658c10b",
-    "./fields.js": "./fields.js?v=efff57ca6f6c",
-    "./paving.js": "./paving.js?v=370f7e121281",
-    "./landscape.js": "./landscape.js?v=d49072e452a9",
-    "./residences.js": "./residences.js?v=1eb4a0db9875",
-    "./courts.js": "./courts.js?v=deca71e67d2a",
-    "./blocks.js": "./blocks.js?v=27cf99ef497f",
-    "./studies.js": "./studies.js?v=96b0424753f5",
-    "./campus-details.js": "./campus-details.js?v=f85b4a0bbd39",
-    "./outer.js": "./outer.js?v=10ee4cadae7c",
-    "./survey.js": "./survey.js?v=9eb0231d0234",
-    "./landmarks.js": "./landmarks.js?v=9e4fee0bd9cd",
-    "./streetscape.js": "./streetscape.js?v=0967d4bdd87e",
-    "./garden.js": "./garden.js?v=bf1a51dd4b97",
-    "./gate-inscription.js": "./gate-inscription.js?v=bc6b9f278948",
-    "./architecture.js": "./architecture.js?v=8fe110f4f9c6",
-    "./directory.js": "./directory.js?v=6a5592522825",
-    "./navigation.js": "./navigation.js?v=4e74dcb623ff",
-    "./rain.js": "./rain.js?v=91523a625649",
-    "./snow.js": "./snow.js?v=6e2f42234c0e",
-    "./scene.js": "./scene.js?v=4e6f6ae329a4",
-    "./avatar.js": "./avatar.js?v=a87ba7a684e6",
-    "./achievements.js": "./achievements.js?v=ff41628145d6",
-    "./wardrobe.js": "./wardrobe.js?v=490140258de3",
-    "./silk.js": "./silk.js?v=5b267f10b780",
-    "./visitor-count.js": "./visitor-count.js?v=df2c979d2ce5",
-    "./noticeboard.js": "./noticeboard.js?v=affb5083f1f1",
-    "./guestbook.js": "./guestbook.js?v=09f7063ae60d"
+    "./vendor/three.module.min.js": "./vendor/three.module.min.js?v=8e71269b773b",
+    "./vendor/RoundedBoxGeometry.js": "./vendor/RoundedBoxGeometry.js?v=8ac83bcb1e46",
+    "./settings.js": "./settings.js?v=639e1e4b9de0",
+    "./campus-data.js": "./campus-data.js?v=3dc1cb70e498",
+    "./precincts.js": "./precincts.js?v=612426c8b523",
+    "./network.js": "./network.js?v=a51d5a238ec8",
+    "./avenues.js": "./avenues.js?v=4b05b28181a0",
+    "./relief.js": "./relief.js?v=4c6c2c755257",
+    "./layout.js": "./layout.js?v=a8926ee3d8b5",
+    "./air.js": "./air.js?v=ccccfac581e8",
+    "./traffic.js": "./traffic.js?v=085fbf4a3ff5",
+    "./fields.js": "./fields.js?v=cab4e93d5349",
+    "./paving.js": "./paving.js?v=3630eb38f277",
+    "./landscape.js": "./landscape.js?v=e9beb57e7370",
+    "./residences.js": "./residences.js?v=450262857f1d",
+    "./courts.js": "./courts.js?v=02baf2284dad",
+    "./blocks.js": "./blocks.js?v=d28600447a9e",
+    "./studies.js": "./studies.js?v=3882ab61aa73",
+    "./campus-details.js": "./campus-details.js?v=a4eec2e64004",
+    "./outer.js": "./outer.js?v=04a90246eedb",
+    "./hq-landmarks.js": "./hq-landmarks.js?v=613e502aded4",
+    "./survey.js": "./survey.js?v=101e99c49549",
+    "./landmarks.js": "./landmarks.js?v=40fdb75a43de",
+    "./streetscape.js": "./streetscape.js?v=54ffd40e8e45",
+    "./garden.js": "./garden.js?v=45e0bf0dc4c4",
+    "./gate-inscription.js": "./gate-inscription.js?v=ee4a3798b46f",
+    "./architecture.js": "./architecture.js?v=7750eb227e33",
+    "./directory.js": "./directory.js?v=f180617787f3",
+    "./navigation.js": "./navigation.js?v=03281b31abed",
+    "./rain.js": "./rain.js?v=7a64a5ddcbf6",
+    "./snow.js": "./snow.js?v=27c3bf079583",
+    "./scene.js": "./scene.js?v=061bb30c3493",
+    "./avatar.js": "./avatar.js?v=6a0ce518da1a",
+    "./achievements.js": "./achievements.js?v=7dc1a50024c7",
+    "./wardrobe.js": "./wardrobe.js?v=f070a9483aea",
+    "./silk.js": "./silk.js?v=9a8255ca552f",
+    "./visitor-count.js": "./visitor-count.js?v=b57ef64a7e44",
+    "./noticeboard.js": "./noticeboard.js?v=3d110e5f1229",
+    "./guestbook.js": "./guestbook.js?v=5475661a34f4",
+    "three": "./vendor/three.module.min.js?v=8e71269b773b"
   }
 }</script>
-<script type="module" src="game.js?v=ca365ff81ede"></script>
+<script type="module" src="game.js?v=558923007c22"></script>
 </body></html>

@@ -55,6 +55,7 @@ node gis/check-relief.mjs
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [campus data](gis/handan.geojson), [surroundings](gis/context.geojson) and derived map database are distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 - Rendering uses [Three.js](https://threejs.org/) and RoundedBoxGeometry under the [MIT license](vendor/three.LICENSE).
+- Optional high-detail 1:1 landmark models (toggle **高精度地标模型** in Settings `O`, off by default) are streamed on demand from [fudan-handan-3d](https://github.com/ctf714/fudan-handan-3d) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Inspired by [Stanford Simulator](https://stanfordsimulator.com/world/), [Harvard Simulator](https://dev1niscool.github.io/harvard-simulator/) and [FudanCampus](https://github.com/bennix/FudanCampus). The [reference notes](gis/handan-world.md) link to photos and project records.
 
 An independent project by [realhansguo-ai](https://github.com/realhansguo-ai). Not affiliated with Fudan University or Stanford University.

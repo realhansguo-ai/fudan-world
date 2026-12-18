@@ -11,6 +11,7 @@ import {landmarks,detailedEdges} from './landmarks.js'
 import {terrainMaterial,finishMaterial,facadeMaterial} from './landscape.js'
 import * as T from './vendor/three.module.min.js'
 import {settings} from './settings.js'
+import {hqBuildingIds} from './hq-landmarks.js'
 import {features,roads,bounds,pond,streets,registerSteps} from './layout.js'
 
 // Guanghua Tower: the twin towers and the five podium parts in gis/world-buildings.csv.
@@ -166,6 +167,15 @@ export function buildCampus(scene,api){
       /食堂/.test(f.name)?3:3+f.id%4)
    const tall=gh&&levels===31
    const h=record?grade+record.height-.47:tall?134:gh?levels*4.35:old?9.6:f.id===244262924?18.87:levels*3.55
+   if(settings.hqModels&&hqBuildingIds.has(f.id)){
+    roof(p,f.id===20462552?10.12:h+.47,true,null,gh?f.id:undefined)
+    if(tall){
+     const x=f.id===498705155?21.9:-22.4,z=x>0?-.1:.15
+     roofPanel(x,z,0,21,37,139.485)
+     roofPanel(x,z,0,15.7,24.8,140.795)
+    }
+    continue
+   }
    const style=[301674319,302532394,302532395].includes(f.id)?'brick':f.id===244262924?'pearl':gh?(tall?'tower':'glass'):old?'legacy':['pearl','sand','rose','pearl','blue','brick'][f.id%6]
    const walls=facades[style]??=new Surface()
    const top=old?0x4b4e52:gh?0x9a887c:style==='brick'?0xac5942:0x9d9c92
@@ -284,17 +294,20 @@ export function buildCampus(scene,api){
  }
  // The mapped point anchors the arch. Pier widths and lintel heights are visual estimates.
  const [cx,cz]=features.find(f=>f.layer==='gate'&&Math.abs(f.parts[0][0]+233)<1).parts[0]
+ const hq=settings.hqModels
  const brickwork=new Surface(),cream=0xece6d7,trim=0xcac5b9,iron=0x303231
- const gate=(u,y,d,w,h,depth,color)=>box(color,cx+u,y,cz+d,w,h,depth)
+ const gate=(u,y,d,w,h,depth,color)=>{if(!hq)box(color,cx+u,y,cz+d,w,h,depth)}
  function pier(u,w,h,d){
-  const ring=[[-w/2,d/2],[w/2,d/2],[w/2,-d/2],[-w/2,-d/2],[-w/2,d/2]]
-  for(let i=1;i<=4;i++){
-   const pair=ring.slice(i-1,i+1).map(([x,z])=>[cx+u+x,cz+z])
-   brickwork.wall(...pair,.25,h,0xffffff,(i%2?w:d)/3.84,(h-.25)/3.84)
+  if(!hq){
+   const ring=[[-w/2,d/2],[w/2,d/2],[w/2,-d/2],[-w/2,-d/2],[-w/2,d/2]]
+   for(let i=1;i<=4;i++){
+    const pair=ring.slice(i-1,i+1).map(([x,z])=>[cx+u+x,cz+z])
+    brickwork.wall(...pair,.25,h,0xffffff,(i%2?w:d)/3.84,(h-.25)/3.84)
+   }
+   gate(u,.235,0,w+.16,.47,d+.16,trim)
+   gate(u,.51,0,w+.09,.102,d+.09,cream)
+   gate(u,h,0,w+.06,.16,d+.06,trim)
   }
-  gate(u,.235,0,w+.16,.47,d+.16,trim)
-  gate(u,.51,0,w+.09,.102,d+.09,cream)
-  gate(u,h,0,w+.06,.16,d+.06,trim)
   api.block(cx+u,cz,w,d)
  }
  let brickSeed=57
@@ -358,7 +371,7 @@ export function buildCampus(scene,api){
   for(let j=0;j<86;j++){
    const u=s*(22.8+j*.158)
    gate(u,1.37,0,.038,2.56,.04,iron)
-   add('cone',iron,cx+u,2.72,cz,.061,.2,.06)
+   if(!hq)add('cone',iron,cx+u,2.72,cz,.061,.2,.06)
   }
   for(let y of [.43,2.14,2.43])gate(s*29.6,y,0,13.65,.071,.08,iron)
   api.block(cx+s*29.6,cz,13.62,.1)
@@ -372,12 +385,19 @@ export function buildCampus(scene,api){
  roofPanel(cx,cz,0,32.19,4.52,9.068)
  gate(0,8.99,0,32.19,.156,4.52,0xa7a9a4)
  for(const s of [-1,1])gate(0,7.44,s*1.548,9.38,1.61,.062,0xf6f5ef)
- gateInscription(scene,cx,7.44,cz,1.581)
+ if(!hq)gateInscription(scene,cx,7.44,cz,1.581)
  landmarks(scene,api,front,Surface,bricks)
  for(const fit of api.plants)fit()
  api.plants.length=0
  // Guanghua: raised forecourt, separate central glazed bays and paired limestone fins.
- const gh=front(-.35,22.15,.017),G=gh.piece
+ const gh=front(-.35,22.15,.017)
+ const G=hq?(u,d,y,w,h,depth,c,roll=0)=>{
+   if(!roll&&y>=6&&w>=.76&&depth>=.76&&w*depth>=1.5){
+     const [px,pz]=gh.point(u,d)
+     roofPanel(px,pz,gh.angle,w,depth,y+h/2)
+   }
+ }:gh.piece
+ const ghBox=hq?()=>{}:box,ghAdd=hq?()=>{}:add,ghPole=hq?()=>{}:pole
  const pane=0x38546a,metal=0x87949b
  function glazing(u,d,y,w,h,n,m){
    G(u,d,y,w,h,.28,pane)
@@ -408,11 +428,11 @@ export function buildCampus(scene,api){
    }
    // The four lower wings have shallow dark glazed roof lanterns.
    for(let [x,z,h] of a>0?[[71,14,22.22],[48,1,35.27]]:[[-81,16,22.22],[-55,1,35.27]]){
-     box(amber,x,h+.43,z,9.8,.83,9.8)
-     add('roof',0x4e6978,x,h+2.38,z,6.72,3.23,6.72,0,.017)
+     ghBox(amber,x,h+.43,z,9.8,.83,9.8)
+     ghAdd('roof',0x4e6978,x,h+2.38,z,6.72,3.23,6.72,0,.017)
      roofPanel(x,z,0,6.53,6.53,h+4.18)
-     box(0x5f5954,x,h+4.06,z,6.53,.24,6.53)
-     for(let j=-3;j<=3;j++)box(0x40484b,x+j*1.04,h+2.43,z+4.005,.085,3.57,.13,-.44,0,0)
+     ghBox(0x5f5954,x,h+4.06,z,6.53,.24,6.53)
+     for(let j=-3;j<=3;j++)ghBox(0x40484b,x+j*1.04,h+2.43,z+4.005,.085,3.57,.13,-.44,0,0)
    }
  }
  G(0,2.79,14.92,70.5,1.02,7.86,amber)
@@ -440,12 +460,12 @@ export function buildCampus(scene,api){
    for(let i=0;i<=7;i++){
     const d=6.25+3*depth*i,h=landing-3*i*rise
     const [x,z]=gh.point(a*u,d)
-    pole(0x756656,x,h+.469,z,.046,1.031)
+    ghPole(0x756656,x,h+.469,z,.046,1.031)
     api.block(x,z,.11,.11)
    }
    for(let y of [.58,.98]){
      const [x,z]=gh.point(a*u,6.25+risers*depth/2)
-     box(0x706452,x,landing*.5+y,z,.082,.079,Math.hypot(depth,rise)*risers+.26,Math.atan2(rise,depth),.017)
+     ghBox(0x706452,x,landing*.5+y,z,.082,.079,Math.hypot(depth,rise)*risers+.26,Math.atan2(rise,depth),.017)
    }
  }
  api.block(-.34,22.88,66.51,1.47)

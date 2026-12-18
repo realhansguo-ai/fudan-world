@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.min.js'
 import {arcadeRing} from './layout.js'
 import {anchors} from './avenues.js'
 import {roofPanel} from './air.js'
+import {settings} from './settings.js'
 
 // Fixed architectural features. Build the silhouettes in stone/bronze,
 // using the recorded site points and the documented pedestal heights.
@@ -41,6 +42,7 @@ export function courts(scene,api,front,Surface,ground,ribbon){
  }
  const f=front(...anchors.chair,.035)
  block(...anchors.chair,6.6,5.76)
+ if(!settings.hqModels){
  for(const [w,d,y,h,c] of [[7.21,6.39,.11,.22,ink],[6.35,5.58,.34,.24,sand],[5.74,4.98,.586,.26,ivory],
  [4.26,3.98,2.72,4.11,0xa59185],[4.61,4.24,4.84,.2,0xc0a994],[4.96,4.51,5.05,.22,0xb5a08f]]){
    f.piece(0,0,y,w,h,d,c)
@@ -56,6 +58,7 @@ export function courts(scene,api,front,Surface,ground,ribbon){
  for(const s of [-1,1])f.piece(s*.246,.53,10.57,.35,.68,.146,0xd3cfc3,s*-.66)
  for(let j=0;j<6;j++)oval(f,.083,.666,8.65+j*.319,.055,.055,.045,0xb9b7ad)
  head(f,11.14,1.10,ivory)
+ }
  // Bronze bust, lawn south of Wangdao Road. The site is approximate.
  const w=front(-311,260.4,Math.PI-.024)
  ribbon(ground,[[-312,247],[-311,260.4],[-323,276]],2.16,.033,0xc2bcae)
@@ -235,12 +238,17 @@ export function studentMarket({scene,Surface,api,shell,front,edges,word,detail,p
 // The point in OSM is in the Third Teaching Building courtyard, not
 // inside the enclosing teaching block.
 export function familyStore(api,front){
- const [x,z]=anchors.store,a=Math.PI/2+.031,f=front(x,z,a),P=f.piece
+ const [x,z]=anchors.store,a=Math.PI/2+.031,f=front(x,z,a),P=settings.hqModels?()=>{}:f.piece
  // Include the projecting display cases, leaving the covered walkway open.
  api.block(...f.point(0,.16),5.95,10.94)
  P(0,0,1.68,10.54,3.37,5.19,0xf1efe8)
  P(0,0,3.481,10.99,.26,5.78,0x687271)
  roofPanel(x,z,a,10.99,5.78,3.611)
+ if(settings.hqModels){
+  roofPanel(...f.point(0,3.47),a,10.85,1.79,3.546)
+  for(const s of [-1,1])api.block(...f.point(s*5.24,3.9),.13,.13)
+  return
+ }
  for(const s of [-1,1]){
    P(0,2.7*s,2.948,10.75,.73,.258,0xf7f7ed)
    P(0,2.85*s,3.23,10.78,.164,.064,0x2f965e)
