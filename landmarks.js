@@ -1,3 +1,4 @@
+import {building} from './model-sites.js'
 import {roof as registerRoof,roofPanel,roofTriangle} from './air.js'
 import {survey} from './survey.js'
 import {fourth,ramp} from './relief.js'
@@ -77,6 +78,7 @@ export function landmarks(scene,api,front,Surface,bricks){
     f.piece(x,d+(j+.5)*depth,h,w+.08,.048,depth+.05,0xded6c6)
    }
  }
+ building(20462552)
  // South hall. Paired red timber windows, grey cornice, a hipped end
  // with an exposed triangular vent, and two return flights off the lawn.
  const H=hall.piece
@@ -203,6 +205,7 @@ export function landmarks(scene,api,front,Surface,bricks){
    P(0,1.06,3.64,9.97,.24,2.49,ivory)
    for(let i=-2;i<=2;i++)P(10.35*s+i*2.28,-2.323,18.63,1.14,1.74,.132,0x41413f)
  }
+ building(302897747)
  // Zibin: central pediment, two projecting hipped bays and four dormers.
  const Z=zi.piece
  roof(zi,0,-5.48,10.07,43,12.54,5.16,3.1)
@@ -276,6 +279,7 @@ export function landmarks(scene,api,front,Surface,bricks){
  Z(-5,-6,15.52,.77,2.25,.81,ivory)
  Z(-5,-6,16.68,.97,.15,1.03,stone)
 
+ building(244262924)
  // No. 4: the 2025 south facade has five floors, one short balcony stack and a projecting stair core.
  const F=four.piece
  F(0,.04,9.63,42.44,19.27,.18,0xf2f1ec)
@@ -343,6 +347,7 @@ export function landmarks(scene,api,front,Surface,bricks){
  for(let j=0;j<12;j++)F(12.04+.645*Math.sin(j*Math.PI/6),6.92,3.9+.645*Math.cos(j*Math.PI/6),.052,.172,.065,white,-j*Math.PI/6)
  F(11.884,6.946,4.04,.46,.076,.081,frame,-.74)
  F(12.27,6.959,4.09,.64,.059,.089,frame,.71)
+ building(301674319)
  // Liren Biology Building, recessed centre bay, red brick with pale spandrels.
  const B=bio.piece
  brick.wall(bio.point(-25.89,.09),bio.point(25.89,.09),.14,10.76,0xffffff,13.49,2.76)
@@ -375,6 +380,7 @@ export function landmarks(scene,api,front,Surface,bricks){
  for(let j=-3;j<=3;j++)B(0,3.34,4.52+j*.14,8.46,.009,.012,0x606248)
  B(0,1.56,.192,8.46,.383,3.34,stone)
  steps(bio,0,3.23,8.42,3,.31,.125)
+ building(1423491906)
  // Timber gate with projecting courses of round clay barrel tiles and lifted corners.
  const old=front(-542,254.66,.218),O=old.piece
  for(const s of [-1,1]){
@@ -428,6 +434,7 @@ export function landmarks(scene,api,front,Surface,bricks){
  steps(old,0,1.18,3.24,4,.31,.09,-1.18)
  const rear=front(-542,254.66,.218+Math.PI)
  steps(rear,0,1.18,3.24,4,.31,.09,-1.18)
+ building()
  const tiles=texture(512,512,c=>{
    c.fillStyle='#252326';c.fillRect(0,0,512,512)
    for(let j=0;j<16;j++)for(let k=0;k<24;k++){

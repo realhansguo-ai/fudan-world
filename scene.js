@@ -6,6 +6,7 @@ import {rainfall} from './rain.js'
 import {snowfall as flurries} from './snow.js'
 import {clear,block,features,roads,dist2,inCampus,reserved,pond} from './layout.js'
 import {terrain,bridge,ridge} from './relief.js'
+import {currentSite,recordRange,trackInstances} from './model-sites.js'
 import {buildCampus} from './architecture.js'
 export {clear}
 import * as T from './vendor/three.module.min.js'
@@ -148,17 +149,20 @@ function add(type,c,x,y,z,w,h,d,rx=0,ry=0,rz=0,shadow=true){
   obj.rotation.set(rx,ry,rz)
   obj.updateMatrix()
   const key=type+shadow+":"+Math.floor(x/120)+":"+Math.floor(z/120)
-  if(!batches.has(key)) batches.set(key,{type,shadow,items:[]})
-  batches.get(key).items.push([obj.matrix.clone(),new T.Color(c)])
+  if(!batches.has(key)) batches.set(key,{type,shadow,items:[],ranges:[]})
+  const {items,ranges}=batches.get(key)
+  recordRange(ranges,items.length,1)
+  items.push([obj.matrix.clone(),new T.Color(c)])
 }
 const box=(...args)=>add('box',...args)
 const pole=(c,x,y,z,r,h)=>add('pole',c,x,y,z,r,h,r)
 const ball=(...args)=>add('ball',...args)
 const slab=(c,x,y,z,w,d)=>box(c,x,y-.06,z,w,.12,d,0,0,0,false)
 function bake(){
- for(let {type,items,shadow} of batches.values()){
+ for(let {type,items,shadow,ranges} of batches.values()){
    const mesh=new T.InstancedMesh(shapes[type],mat,items.length)
    items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
+   trackInstances(mesh,ranges)
    mesh.receiveShadow=true
    mesh.castShadow=shadow
    scene.add(mesh)
@@ -248,7 +252,13 @@ function bench(x,z,s){
 }
 
 slab(0x91977c,-200,-.095,200,3600,3600)
+// Free-standing signs and meshes do not go through the shared buffers.
+function trackObject({child}){
+ currentSite?.fallback.push(show=>{child.visible=show})
+}
+scene.addEventListener('childadded',trackObject)
 buildCampus(scene,{twilight,night,box,add,sign,texture:canvasTexture,pole,block})
+scene.removeEventListener('childadded',trackObject)
 followGrade=true
 // City context is only a distant backdrop, outside the mapped campus.
 for(let i=0;i<140;i++){

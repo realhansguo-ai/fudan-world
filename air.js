@@ -1,3 +1,4 @@
+import {currentSite,modelRoof} from './model-sites.js'
 import {Vector3} from './vendor/three.module.min.js'
 import {clear,groundHeight,bounds,inside,dist2,playable} from './layout.js'
 
@@ -14,6 +15,7 @@ function bucket(i,j){
 export function branch(x,z,y,building){
  if(y<=6)return
  const q=new Vector3(x,y,z)
+ if(currentSite){q.site=currentSite;q.originalHeight=y}
  if(building!==undefined)q.building=building
  bucket(cell(x),cell(z)).points.push(q)
 }
@@ -21,7 +23,7 @@ export const silhouettes=[]
 export function roof(polygon,y,hook=true,surface=null,building){
  if(hook)silhouettes.push({polygon,y})
  const [l,t,r,b]=bounds(polygon[0])
- const item={polygon,y,surface,l,t,r,b}
+ const item={polygon,y,surface,l,t,r,b,site:currentSite}
  for(let i=cell(l-1);i<=cell(r+1);i++)
  for(let j=cell(t-1);j<=cell(b+1);j++)bucket(i,j).roofs.push(item)
  if(!hook)return
@@ -50,10 +52,11 @@ export function roofTriangle(a,b,c){
  })
 }
 export function roofAt(x,z,pad=0){
- let top=0
+ let top=modelRoof(x,z,pad)
  const zone=grid.get(key(cell(x),cell(z)))
  if(!zone)return top
- for(const {polygon,y,surface,l,t,r,b} of zone.roofs){
+ for(const {polygon,y,surface,l,t,r,b,site} of zone.roofs){
+   if(site?.model)continue
    if(y<=top||x<l-pad||x>r+pad||z<t-pad||z>b+pad)continue
    if(inside(x,z,polygon)||pad&&polygon.some(r=>r.some((p,i)=>i&&dist2(x,z,r[i-1],p)<pad*pad)))top=surface?Math.max(top,surface(x,z)):y
  }
@@ -77,6 +80,12 @@ function target(p,yaw,pitch,old,hand=0,taken=null){
    const zone=grid.get(key(i,j))
    if(!zone)continue
    for(const q of zone.points){
+     if(q.site){
+       // Move each hook to the replacement roof edge. Ignore anchors over
+       // empty courtyards and retain the footprint ID for achievements.
+       q.y=q.site.model?q.site.elevation(q.x,q.z,.75):q.originalHeight
+       if(q.y<6)continue
+     }
      const x=q.x-p.x,z=q.z-p.z,h=q.y-p.y-1
      const along=x*sx+z*sz,side=Math.abs(x*sz-z*sx)
      if(q===old||q===taken||along<5||along>115||side>along*1.24||h<3.2||h>150)continue

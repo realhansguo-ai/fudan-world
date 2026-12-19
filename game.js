@@ -1,4 +1,5 @@
 import {guestbook} from './guestbook.js'
+import {campusModels} from './campus-models.js'
 import {movement,roofAt} from './air.js'
 import {silk} from './silk.js'
 import {radar,mapView} from './navigation.js'
@@ -221,6 +222,13 @@ function view(){
 }
 let last=0,lastRadar=-1
 let homeFrame=''
+const streamModels=campusModels(scene,()=>{
+ homeFrame=''
+ if(playing?air.onRoof&&!air.falling:origins[origin][6]==='roof'){
+   const y=roofAt(pos.x,pos.z)
+   if(y)pos.y=y+.04
+ }
+})
 function frame(ms){
  const t=ms*.001
  // Frame cap: skip refreshes that come sooner than the chosen rate allows.
@@ -235,7 +243,7 @@ function frame(ms){
   radar(pos,yaw,found)
   lastRadar=t
  }
- view();drawSilk(air.anchors,player,camera);atmosphere(t)
+ view();streamModels(camera,!playing);drawSilk(air.anchors,player,camera);atmosphere(t)
  renderer.render(scene,camera)
  $('loading').style.opacity=0
  requestAnimationFrame(frame)
@@ -764,6 +772,7 @@ function renderPrefs(){
  box.replaceChildren()
  let group=''
  for(const item of schema){
+   if(item.key==='models'&&import.meta.url.startsWith('blob:'))continue
    if(item.group!==group){
      group=item.group
      const h=document.createElement('h3');h.textContent=group;box.append(h)

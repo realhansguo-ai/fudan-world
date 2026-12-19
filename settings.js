@@ -16,6 +16,7 @@ export const schema=[
  {key:'materials',label:'材质质量',group:'光影与材质',choices:[['simple','简易'],['fine','精细']],reload:true},
  {key:'light',label:'光照',group:'光影与材质',choices:[[2,'晨光'],[0,'日光'],[1,'夕照'],[4,'火烧云'],[3,'夜晚']]},
  {key:'weather',label:'天气',group:'光影与材质',choices:[['clear','晴'],['rain','雨'],['snow','雪']]},
+ {key:'models',label:'近景建筑',group:'世界',choices:[[true,'精模'],[false,'原版']]},
  {key:'distance',label:'视距',group:'世界',choices:[[.72,'近'],[1,'中'],[1.3,'远']]},
  {key:'trees',label:'树木细节',group:'世界',choices:[[40,'低'],[70,'中'],[115,'高']]},
  {key:'grass',label:'草地密度',group:'世界',choices:[[0,'关'],[.4,'低'],[1,'高']]},
@@ -29,9 +30,9 @@ export const schema=[
 ]
 // The preset only drives rendering cost. NPCs and controls stay as chosen.
 export const presets={
- low:{resolution:.75,antialias:false,shadows:1,materials:'simple',distance:.72,trees:40,grass:0},
- medium:{resolution:'auto',antialias:true,shadows:2,materials:'fine',distance:1,trees:70,grass:.4},
- high:{resolution:'auto',antialias:true,shadows:3,materials:'fine',distance:1.3,trees:115,grass:1}
+ low:{models:false,resolution:.75,antialias:false,shadows:1,materials:'simple',distance:.72,trees:40,grass:0},
+ medium:{models:true,resolution:'auto',antialias:true,shadows:2,materials:'fine',distance:1,trees:70,grass:.4},
+ high:{models:true,resolution:'auto',antialias:true,shadows:3,materials:'fine',distance:1.3,trees:115,grass:1}
 }
 const base={fps:0,fov:60,brightness:1,light:0,weather:'clear',npcs:16,sensitivity:1,invertY:false,firstPerson:true,hints:true,sound:false,volume:.7}
 export const defaults={preset:coarse?'medium':'high',...base,...presets[coarse?'medium':'high']}

@@ -36,6 +36,12 @@ node server.mjs
 
 Visit [localhost:5190](http://127.0.0.1:5190/). Three.js is included. No package installation or API key is needed. Run `node pack.mjs` after editing the source to refresh the single-file build.
 
+## 近景建筑 · Detailed buildings
+
+网页版和本地服务器版会就近加载 61 个建筑与地标精模，包含光华楼、两座校门、相辉堂、子彬院和三教。在设置（O）→ 世界 → 近景建筑中可切换「精模」与「原版」。中、高画质默认开启，低画质关闭。单文件离线版保留原版建筑，不联网下载模型。
+
+The [model notes](models/README.md) cover attribution, placement, compression and regeneration. Ground movement still uses the game’s approximate footprint polygons. Loaded buildings supply their own roof heights for landing and swinging.
+
 ## Map and accuracy · 地图与精度
 
 The world uses a local coordinate system in metres. Its 369 building outlines include 368 from the campus dataset and one hand-drawn bookstore. Six parts of Guanghua Tower share one destination. This independent recreation focuses on outdoor exploration. Building heights, façades, landscaping and some paths are approximate. It is not an official campus map or a navigation service.
@@ -43,6 +49,7 @@ The world uses a local coordinate system in metres. Its 369 building outlines in
 [建模与校对记录](gis/site-corrections.md) · [建筑索引](gis/world-buildings.csv) · [南北区宿舍](gis/precincts.md) · [数据来源](gis/README.md)
 
 ```sh
+node gis/check-models.mjs
 node gis/check-world.mjs
 node gis/check-roofs.mjs
 node gis/check-precincts.mjs
@@ -53,6 +60,7 @@ node gis/check-relief.mjs
 
 ## Credits · 鸣谢
 
+- Adapted 3D models © 2026 [ctf714 and Fudan Handan 3D Contributors](https://github.com/ctf714/fudan-handan-3d), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The statue includes a scan by 1821427398 on Sketchfab. Changes include geometry compression, texture resizing, placement, scale and opening the old gate. [Asset credits](models/LICENSE-MODELS) · [Draco decoder license](vendor/draco.LICENSE).
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [campus data](gis/handan.geojson), [surroundings](gis/context.geojson) and derived map database are distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 - Rendering uses [Three.js](https://threejs.org/) and RoundedBoxGeometry under the [MIT license](vendor/three.LICENSE).
 - Inspired by [Stanford Simulator](https://stanfordsimulator.com/world/), [Harvard Simulator](https://dev1niscool.github.io/harvard-simulator/) and [FudanCampus](https://github.com/bennix/FudanCampus). The [reference notes](gis/handan-world.md) link to photos and project records.

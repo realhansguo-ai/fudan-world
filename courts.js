@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js'
+import {building} from './model-sites.js'
 import {arcadeRing} from './layout.js'
 import {anchors} from './avenues.js'
 import {roofPanel} from './air.js'
@@ -39,6 +40,7 @@ export function courts(scene,api,front,Surface,ground,ribbon){
    }
    f.piece(0,.416*s,y+.212*s,.204*s,.021*s,.032*s,c)
  }
+ building('statue')
  const f=front(...anchors.chair,.035)
  block(...anchors.chair,6.6,5.76)
  for(const [w,d,y,h,c] of [[7.21,6.39,.11,.22,ink],[6.35,5.58,.34,.24,sand],[5.74,4.98,.586,.26,ivory],
@@ -56,6 +58,7 @@ export function courts(scene,api,front,Surface,ground,ribbon){
  for(const s of [-1,1])f.piece(s*.246,.53,10.57,.35,.68,.146,0xd3cfc3,s*-.66)
  for(let j=0;j<6;j++)oval(f,.083,.666,8.65+j*.319,.055,.055,.045,0xb9b7ad)
  head(f,11.14,1.10,ivory)
+ building()
  // Bronze bust, lawn south of Wangdao Road. The site is approximate.
  const w=front(-311,260.4,Math.PI-.024)
  ribbon(ground,[[-312,247],[-311,260.4],[-323,276]],2.16,.033,0xc2bcae)
@@ -69,6 +72,7 @@ export function courts(scene,api,front,Surface,ground,ribbon){
  block(-311,260.4,1.71,1.72)
  // Circular metal work between the teaching buildings. Keep the front
  // path offset so the sculpture is visible from both colonnades.
+ building(52519829)
  const [x,z]=anchors.fruit
  pole(0x9c9488,x,.158,z,2.98,.316)
  pole(0x686f67,x,.327,z,2.84,.047)
@@ -78,6 +82,7 @@ export function courts(scene,api,front,Surface,ground,ribbon){
  for(let i=0;i<10;i++)add('ring',0xe0b85a,x,2.25,z,1.196,1.196,.24,0,i*Math.PI/10,0)
  sign('硕 果',x,.633,z+.93,.58,.25,'#594835')
  block(x,z,4.86,4.86)
+ building()
  // Inscribed granite slab at the fork of the two Boxue streets.
  const m=front(-363.76,154,1.526)
  m.piece(0,0,.2,11.4,.39,1.45,0x837a6f)

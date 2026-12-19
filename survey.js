@@ -1,3 +1,4 @@
+import {building} from './model-sites.js'
 import {districtBuilding,directory as plaques,district} from './residences.js'
 import {outerPlans,outerBuilding} from './outer.js'
 import {studies,drawStudy} from './studies.js'
@@ -72,6 +73,7 @@ export function survey(scene,api,front,Surface,parts){
  }
  for(const b of features){
    if(b.layer!=='building'||!(surveyed(b.id)||b.id===301674311))continue
+   building(b.id)
    b.parts.forEach((polygon,index)=>{
      const edges=[null]
      for(const ring of polygon){
@@ -101,7 +103,7 @@ export function survey(scene,api,front,Surface,parts){
          if(h>=10&&b.id!==72259335){
            // Test the completed roof against all wings, existing tanks,
            // skylights and hips before placing inferred service equipment.
-           api.plants.push(()=>fitPlant(edges,polygon,h,Math.abs(b.id)+index,api))
+           api.plants.push([b.id,()=>fitPlant(edges,polygon,h,Math.abs(b.id)+index,api)])
          }
          const plant={
            52519809:[[7,4,3.4],[13,2,4.1]],52519829:[[1,3,4.6]],301674307:[[5,5,3.4],[15,3,3.2]],
@@ -139,6 +141,7 @@ export function survey(scene,api,front,Surface,parts){
    })
  }
 
+ building()
  signs.finish()
  const wash=api.texture(256,96,c=>{
    const g=c.createLinearGradient(0,0,0,96)

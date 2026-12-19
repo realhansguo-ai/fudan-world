@@ -1,3 +1,4 @@
+import {building,recordRange,trackSurface} from './model-sites.js'
 import {gateInscription} from './gate-inscription.js'
 import {athletics} from './fields.js'
 import {forecourts} from './studies.js'
@@ -18,8 +19,9 @@ export const guanghuaParts=new Set([301674304,498705155,498705156,498705157,4987
 export const isGuanghua=id=>guanghuaParts.has(id)
 // Shared vertex buffers for facades, roofs, pavements and ground surfaces.
 class Surface{
- constructor(){this.vertices=[];this.colours=[];this.uv=[]}
+ constructor(){this.ranges=[];this.vertices=[];this.colours=[];this.uv=[]}
  triangle(a,b,c,colour,uv=[0,0,0,0,0,0]){
+  recordRange(this.ranges,this.vertices.length/3,3)
   this.vertices.push(...a,...b,...c)
   const {r,g,b:blue}=new T.Color(colour)
   for(let i=0;i<3;i++)this.colours.push(r,g,blue)
@@ -42,6 +44,7 @@ class Surface{
   for(const [name,items,size] of [['position',this.vertices,3],['color',this.colours,3],['uv',this.uv,2]])
    geo.setAttribute(name,new T.Float32BufferAttribute(items,size))
   geo.computeVertexNormals()
+  trackSurface(geo,this.ranges)
   const options={map,side:T.DoubleSide,vertexColors:true}
   const mesh=new T.Mesh(geo,settings.materials==='fine'?new T.MeshStandardMaterial({...options,roughness:.88,metalness:0}):new T.MeshLambertMaterial(options))
   if(!shadow)terrainMaterial(mesh.material)
@@ -143,6 +146,7 @@ export function buildCampus(scene,api){
  const amber=0xecd3ae,ivory=0xffefd4
  let seed=0
  for(const f of features){
+  building(f.id)
   for(const p of f.parts){
    const colors={campus:[-.018,0xffffff],sport:[.002,0x70af80],water:[.005,0x577d79]}
    if(colors[f.layer])ground.face(p,...colors[f.layer])
@@ -238,6 +242,7 @@ export function buildCampus(scene,api){
    }
   }
  }
+ building()
  // Entrance plaza and gravel paths around the two lawns.
  for(const [path,width] of [
   [[[-156,175.9],[-156,194],[-151,201],[-151,214]],3.45],
@@ -315,9 +320,12 @@ export function buildCampus(scene,api){
  xigarden(api,front,ground,roadRibbon)
  courts(scene,api,front,Surface,ground,roadRibbon)
  forecourts(api,front,ground,roadRibbon,features)
+ building(52519829)
  familyStore(api,front)
+ building()
  athletics(ground,front,api)
  ground.build(scene,null,false)
+ building('gate')
  for(const s of [-1,1]){
   // Dimensions scaled from the relative widths of the piers, side lanes and wings.
   pier(s*5.19,.96,8.49,3.66)
@@ -355,6 +363,7 @@ export function buildCampus(scene,api){
   }
   for(let y of [.32,2.77])gate(s*4.57,y,0,.091,.093,3.18,iron)
   gate(s*19.23,2.85,0,7.32,.24,1.65,cream)
+  building() // Keep the perimeter railings outside the GLB.
   for(let j=0;j<86;j++){
    const u=s*(22.8+j*.158)
    gate(u,1.37,0,.038,2.56,.04,iron)
@@ -363,6 +372,7 @@ export function buildCampus(scene,api){
   for(let y of [.43,2.14,2.43])gate(s*29.6,y,0,13.65,.071,.08,iron)
   api.block(cx+s*29.6,cz,13.62,.1)
   for(let j=0;j<7;j++)gate(s*(22.85+j*2.23),1.42,0,.121,2.84,.12,iron)
+  building('gate')
  }
  brickwork.build(scene,bricks)
  gate(0,7.49,0,9.46,1.81,3.07,cream)
@@ -373,8 +383,10 @@ export function buildCampus(scene,api){
  gate(0,8.99,0,32.19,.156,4.52,0xa7a9a4)
  for(const s of [-1,1])gate(0,7.44,s*1.548,9.38,1.61,.062,0xf6f5ef)
  gateInscription(scene,cx,7.44,cz,1.581)
+ building()
  landmarks(scene,api,front,Surface,bricks)
- for(const fit of api.plants)fit()
+ for(const [id,fit] of api.plants){building(id);fit()}
+ building(301674304)
  api.plants.length=0
  // Guanghua: raised forecourt, separate central glazed bays and paired limestone fins.
  const gh=front(-.35,22.15,.017),G=gh.piece
@@ -449,6 +461,7 @@ export function buildCampus(scene,api){
    }
  }
  api.block(-.34,22.88,66.51,1.47)
+ building()
  const [x,z,w,d]=pond
  add('pole',0x66c7c0,x,.012,z,w,.07,d)
 }

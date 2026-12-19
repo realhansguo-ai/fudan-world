@@ -1,3 +1,4 @@
+import {currentSite,siteFor} from './model-sites.js'
 import {features as raw,alignment} from './campus-data.js'
 import {profiles} from './avenues.js'
 import {terrain,paths,onBridge,rampHeight} from './relief.js'
@@ -264,19 +265,32 @@ export function localName(x,z){
 const entrances=[]
 export function registerSteps(front,x,d,width,n,depth,rise,back=0){
  const [u,v]=front.point(x,d)
- entrances.push({u,v,co:Math.cos(front.angle),si:Math.sin(front.angle),width:width/2,length:n*depth,h:rise*n,back:back-d})
+ entrances.push({site:currentSite,u,v,co:Math.cos(front.angle),si:Math.sin(front.angle),width:width/2,length:n*depth,h:rise*n,back:back-d})
 }
 export function groundHeight(x,z){
  let elevation=Math.max(terrain(x,z),onBridge(x,z)??0,rampHeight(x,z))
  for(const f of entrances){
+   if(f.site?.model&&f.site.ids[0]!==1423491906)continue
    const a=x-f.u,b=z-f.v
    const side=Math.abs(a*f.co-b*f.si)
    if(side>f.width)continue
    const d=b*f.co+a*f.si
    if(d>=f.back&&d<f.length)elevation=Math.max(elevation,f.h*Math.min(1,1-d/f.length))
  }
+ // The imported central stair has two flights with a broad landing.
+ const tower=siteFor(301674304)
+ if(tower.model&&z>20&&z<50&&Math.abs(x)<40){
+   // Profile measured down the centre line. Under the portico the top
+   // surface is the canopy, so use the tread heights, not the roof map.
+   const s=Math.sin(tower.angle),c=Math.cos(tower.angle)
+   const d=(x-tower.x)*s+z*c,u=(x-tower.x)*c-z*s
+   if(Math.abs(u)<33.8&&d>=21){
+     const flight=(start,end)=>Math.max(0,Math.min(1,(start-d)/(start-end)))
+     elevation=Math.max(elevation,1.75*flight(48.2,43.3)+1.78*flight(34.6,29.25))
+   }
+ }
  // Return staircase on the south side of Xianghui Hall.
- if(Math.abs(x+611.49)<12&&Math.abs(z-93.785)<11){
+ if(!siteFor(20462552).model&&Math.abs(x+611.49)<12&&Math.abs(z-93.785)<11){
    const c=Math.cos(.22375),s=Math.sin(.22375)
    const u=Math.abs((x+611.49)*c-(z-93.785)*s),d=(x+611.49)*s+(z-93.785)*c
    if(u<8.7&&d>=0&&d<3.05)elevation=Math.max(elevation,2.42+2.58*Math.min(1,Math.max(0,(6.43-u)/4.1)))

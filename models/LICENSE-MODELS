@@ -1,0 +1,40 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+Copyright (c) 2026 ctf714 (Fudan Handan 3D Contributors)
+
+All 3D model assets under `models/` (`.glb` files and `catalog.json`) and
+rendered showcase imagery under `docs/images/` are licensed under the
+Creative Commons Attribution 4.0 International License (CC BY 4.0).
+
+Full license text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+You are free to:
+- Share — copy and redistribute the material in any medium or format for any purpose.
+- Adapt — remix, transform, and build upon the material for any purpose.
+
+Under the following terms:
+- Attribution — You must give appropriate credit, provide a link to the license,
+  and indicate if changes were made.
+
+===============================================================================
+THIRD-PARTY ASSET & DATA ATTRIBUTIONS
+===============================================================================
+
+1. Chairman Mao Statue Photogrammetry Base (`models/mao_statue.glb`)
+   - The statue mesh incorporates a decimated and retouched derivative of a
+     photogrammetry scan by user `1821427398` on Sketchfab, originally licensed
+     under CC BY 4.0, combined with custom CAD modeling of the 1968 Fudan
+     "Three-Number Pattern" (12.26m) six-tier pink granite pedestal and plaza.
+
+2. Campus Footprint & Road GIS Data (`viewer/public/data/handan_campus_map.json`)
+   - Derived from OpenStreetMap (© OpenStreetMap contributors), available under
+     the Open Database License (ODbL): https://www.openstreetmap.org/copyright
+
+3. Environment HDRIs & Base PBR Textures (`viewer/public/assets/`)
+   - Environment lighting HDRIs (`day.hdr`, `sunset.hdr`) and base surface
+     textures are sourced from Poly Haven (CC0 1.0 Universal) or procedurally
+     generated.
+
+4. Draco 3D Geometry Decoder (`viewer/public/draco/`)
+   - Google Draco WebAssembly/JS decoder, licensed under the Apache License 2.0:
+     https://github.com/google/draco
